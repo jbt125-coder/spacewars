@@ -192,7 +192,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="ovbox help">
     <div class="big" style="font-size:24px">FIELD MANUAL</div>
     <p><b>Camera:</b> drag with one finger to scroll, pinch to zoom, or tap the minimap to jump. Use <b>+ / −</b> to zoom and <b>⌂</b> to return to base.</p>
-    <p><b>Select:</b> tap a unit or building. Double-tap any of your units (or empty ground) to select all your troops on screen, mixed types together. Turn on <b>⬚</b> to drag a box around several units (two fingers still scroll).</p>
+    <p><b>Select:</b> tap a unit or building. Double-tap on or near your units to select every troop in that small area, mixed types together (miners nearby are left alone). Turn on <b>⬚</b> to drag a box around several units (two fingers still scroll).</p>
     <p><b>Command:</b> with units selected, tap the ground to move, tap an enemy to attack, or tap minerals/crystals with workers to harvest. Use <b>Attack</b> to attack-move and <b>Patrol</b> to guard a route.</p>
     <p><b>Economy:</b> workers carry minerals and energy crystals back to your main base or a depot. Power buildings raise your population cap and generate energy. Resource fields run out, so expand.</p>
     <p><b>Build:</b> tap <b>Build</b>, choose a structure, tap the map to position it, then <b>Confirm</b>. A worker walks over and builds it. Buildings must be inside your territory (near your buildings); depots and new bases can go anywhere you've explored.</p>
@@ -2466,13 +2466,13 @@ function tap(wx, wy) {
   if (h && h.owner === 0 && h.k !== 'r') {
     if (h.k === 'b' && !h.built && us.some(u => US(u).worker)) { orderUnits(us.filter(u => US(u).worker), 'build', h.x, h.y, h); G.marks.push({x: h.x, y: h.y, t: 0.7, c: '#5dff8a'}); sfx('ack'); return; }
     if (h.k === 'b' && h.built && BS(h).depot && us.length && us.every(u => US(u).worker && u.carry)) { us.forEach(u => { u.o = {t: 'mine', rid: 0, kind: u.ck, ph: 'back', tm: 0, tries: 0}; u.path = null; }); sfx('ack'); return; }
-    if (h.k === 'u' && dbl) selectAllInView();
+    if (h.k === 'u' && dbl) selectArea(wx, wy);
     else { setSel([h.id]); sfx('sel'); }
     INP.lastTap = {t: now, x: wx, y: wy, own: 1};
     return;
   }
   // second tap of a double-tap whose first tap selected a unit: select everyone instead of moving
-  if (us.length && dbl && INP.lastTap.own && !(h && h.owner !== 0)) { selectAllInView(); INP.lastTap = {t: 0}; return; }
+  if (us.length && dbl && INP.lastTap.own && !(h && h.owner !== 0)) { selectArea(wx, wy); INP.lastTap = {t: 0}; return; }
   if (us.length) {
     if (h && h.k === 'r') {
       const ws = us.filter(u => US(u).worker), others = us.filter(u => !US(u).worker);
@@ -2485,15 +2485,19 @@ function tap(wx, wy) {
     return;
   }
   if (h) { setSel([h.id]); return; }
-  if (dbl) { selectAllInView(); INP.lastTap = {t: 0}; return; }
+  if (dbl) { selectArea(wx, wy); INP.lastTap = {t: 0}; return; }
   INP.lastTap = {t: now, x: wx, y: wy, own: 0};
   if (G.sel.length) setSel([]);
 }
-// Double-tap: every friendly unit on screen (combat troops; workers only if no troops are in view)
-function selectAllInView() {
-  let us = G.ents.filter(e => e.k === 'u' && !e.dead && e.owner === 0 && inView(e.x, e.y, 0));
+// Double-tap: friendly units within a small circle around the tap
+// (combat troops of every type; workers only if there are no troops in the circle)
+const AREA_PX = 120; // radius in screen pixels, so the circle looks the same size at any zoom
+function selectArea(wx, wy) {
+  const rad = AREA_PX / cam.z;
+  let us = G.ents.filter(e => e.k === 'u' && !e.dead && e.owner === 0 && dist(e.x, e.y - (e.fly ? 12 : 0), wx, wy) <= rad + e.r);
   const mil = us.filter(u => !US(u).worker); if (mil.length) us = mil;
   setSel(us.map(u => u.id));
+  G.rings.push({x: wx, y: wy, r: rad * 0.6, max: rad, c: '#5dff8a', t: 0.45});
   if (us.length) { sfx('sel'); toast(us.length + (mil.length ? ' troops' : ' workers') + ' selected'); }
 }
 function boxSelect(b) {
