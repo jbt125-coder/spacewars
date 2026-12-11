@@ -110,6 +110,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .lbl{font-size:12px;color:var(--dim);letter-spacing:2px;text-transform:uppercase;margin:12px 0 5px;font-weight:700}
 .seg{display:flex;gap:5px}
 .seg button{flex:1;min-height:44px;border:1px solid var(--cy2);border-radius:9px;background:#08131f;font-weight:700;font-size:14px}
+.lvls button{min-width:0;padding:0;font-size:15px}
+.lvls button:disabled{opacity:.35}
 .seg button.on{background:linear-gradient(#1e6a96,#0f3a58);border-color:var(--cy);box-shadow:0 0 10px rgba(57,230,255,.35)}
 .races{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .rc{border:1px solid var(--cy2);border-radius:10px;background:#07111c;padding:6px 4px;text-align:center;font-size:12px}
@@ -173,10 +175,9 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="rdesc" id="planetDesc" style="min-height:0"></div>
     <div class="lbl">Map size</div>
     <div class="seg" data-k="map"><button data-v="large">Large</button><button data-v="huge">Huge</button><button data-v="massive">Massive</button></div>
-    <div class="lbl">Enemy clans</div>
-    <div class="seg" data-k="enemies"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
-    <div class="lbl">Difficulty</div>
-    <div class="seg" data-k="diff"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button></div>
+    <div class="lbl">Level</div>
+    <div class="seg lvls" id="lvlSeg" data-k="level"></div>
+    <div class="rdesc" id="lvlDesc" style="min-height:0"></div>
     <div class="lbl">Game speed</div>
     <div class="seg" data-k="speed"><button data-v="slow">Slow</button><button data-v="normal">Normal</button><button data-v="fast">Fast</button></div>
     <button class="mbtn go" id="mStart" style="margin-top:16px">Launch Invasion</button>
@@ -216,6 +217,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="big" id="oTitle">VICTORY</div>
     <div style="text-align:center;color:var(--dim)" id="oSub"></div>
     <div class="stats" id="oStats"></div>
+    <button class="mbtn go hidden" id="oNext">Next Level ▶</button>
     <button class="mbtn go" id="oNew">New Game</button>
     <button class="mbtn alt" id="oMenu">Main Menu</button>
   </div>
@@ -338,6 +340,20 @@ const DIFF = {
   normal: {tick: 1.2, workers: 13, first: 600, interval: 115, wave: 8,  grow: 2, mult: 1.0,  max: 32},
   hard:   {tick: 0.8, workers: 17, first: 600, interval: 85,  wave: 10, grow: 3, mult: 1.3,  max: 48}
 };
+// Campaign ladder: each victory unlocks the next level.
+// steps = how far down AI_ORDER the clan builds, extra = army beyond wave max, gap = seconds between units per building, ab = uses special ability
+const LEVELS = [
+  {name: 'Recruit',   enemies: 1, tick: 3.0, workers: 6,  first: 900, interval: 240, wave: 4,  grow: 1, mult: 0.6,  max: 8,  steps: 4,  extra: 2,  gap: 14, ab: 0, desc: '1 rival clan. Slow, small army. Learn the ropes.'},
+  {name: 'Cadet',     enemies: 1, tick: 2.6, workers: 8,  first: 780, interval: 210, wave: 5,  grow: 1, mult: 0.7,  max: 12, steps: 7,  extra: 4,  gap: 10, ab: 0, desc: '1 rival clan with vehicles and turrets.'},
+  {name: 'Soldier',   enemies: 2, tick: 2.3, workers: 8,  first: 720, interval: 200, wave: 5,  grow: 1, mult: 0.75, max: 12, steps: 8,  extra: 4,  gap: 9,  ab: 0, desc: '2 rival clans. They fight each other too.'},
+  {name: 'Veteran',   enemies: 2, tick: 2.0, workers: 10, first: 660, interval: 170, wave: 6,  grow: 1, mult: 0.85, max: 18, steps: 11, extra: 6,  gap: 6,  ab: 0, desc: '2 clans with air power.'},
+  {name: 'Captain',   enemies: 3, tick: 1.6, workers: 11, first: 600, interval: 140, wave: 7,  grow: 2, mult: 0.9,  max: 24, steps: 14, extra: 8,  gap: 3,  ab: 1, desc: '3 clans that use special abilities.'},
+  {name: 'Commander', enemies: 3, tick: 1.2, workers: 13, first: 600, interval: 115, wave: 8,  grow: 2, mult: 1.0,  max: 32, steps: 99, extra: 10, gap: 0,  ab: 1, desc: '3 full-strength clans.'},
+  {name: 'General',   enemies: 4, tick: 1.0, workers: 15, first: 600, interval: 100, wave: 9,  grow: 2, mult: 1.15, max: 40, steps: 99, extra: 10, gap: 0,  ab: 1, desc: '4 clans with a resource edge.'},
+  {name: 'Warlord',   enemies: 5, tick: 0.8, workers: 17, first: 600, interval: 85,  wave: 10, grow: 3, mult: 1.3,  max: 48, steps: 99, extra: 10, gap: 0,  ab: 1, desc: '5 ruthless clans. Good luck, Commander.'}
+];
+const aiD = () => G.set.level ? LEVELS[G.set.level - 1] : DIFF[G.set.diff];
+const unlockedLevel = () => Math.max(1, Math.min(LEVELS.length, +localStorage.getItem('sw_level') || 1));
 const AI_ORDER = ['power', 'barracks', 'power', 'turret', 'barracks', 'factory', 'power', 'power', 'air', 'turret', 'factory', 'power', 'barracks', 'power', 'power', 'turret', 'power'];
 
 /* ============================== UTIL ============================== */
@@ -853,7 +869,7 @@ function update(dt) {
       if (e.built) { const st = BS(e); p.cap += st.supply || 0; p.inc += st.energy || 0; }
     }
   }
-  for (const p of G.players) { p.cap = Math.min(200, p.cap); if (p.alive) p.en = Math.min(5000, p.en + p.inc * dt * (p.ai ? DIFF[G.set.diff].mult : 1)); }
+  for (const p of G.players) { p.cap = Math.min(200, p.cap); if (p.alive) p.en = Math.min(5000, p.en + p.inc * dt * (p.ai ? aiD().mult : 1)); }
 
   for (let i = 0; i < G.ents.length; i++) {
     const e = G.ents[i]; if (e.dead) continue;
@@ -871,7 +887,7 @@ function update(dt) {
     for (const e of G.ents) if (e.k === 'u' && !e.dead && e.o.t === 'mine' && e.o.rid) G.resLoad[e.o.rid] = (G.resLoad[e.o.rid] || 0) + 1;
     checkObjectives(); checkEnd(); dragonRespawn(); autoQueueTick(1); staffSites(0);
   }
-  for (const p of G.players) if (p.ai && p.alive) { p.ai.t -= dt; if (p.ai.t <= 0) { p.ai.t = DIFF[G.set.diff].tick; aiTick(p); } }
+  for (const p of G.players) if (p.ai && p.alive) { p.ai.t -= dt; if (p.ai.t <= 0) { p.ai.t = aiD().tick; aiTick(p); } }
   if (G.dirty) { G.ents = G.ents.filter(e => !e.dead); G.dirty = false; }
   G.autoT -= dt; if (G.autoT <= 0) { G.autoT = 90; saveGame(true); }
 }
@@ -1027,7 +1043,7 @@ function mineStep(u, st, dt, spd) {
     const d = nearestDepot(u);
     if (!d) { u.o = {t: 'idle'}; return; }
     if (edgeDist(u.x, u.y, d) <= u.r + 22) {
-      const amt = u.carry * (p.ai ? DIFF[G.set.diff].mult : 1);
+      const amt = u.carry * (p.ai ? aiD().mult : 1);
       if (u.ck === 'min') p.min += amt; else p.en += amt;
       if (u.owner === 0) { G.stats.mined += u.carry; if (inView(u.x, u.y)) floatText(d.x, d.y - d.sz * T / 2, '+' + u.carry, u.ck === 'min' ? '#9ef0ff' : '#b4ff6a'); }
       u.carry = 0; o.ph = 'go'; u.path = null; o.tries = 0;
@@ -1310,9 +1326,9 @@ function updateStrikes(dt) {
 }
 
 /* ============================== AI ============================== */
-function newAI(i) { const D = DIFF[G.set.diff]; return {t: 1 + i * 0.3, step: 0, nextAtk: D.first + rnd(0, 40), wave: D.wave, rival: -1, provoked: -1, hit: null, defT: 0, expT: 0}; }
+function newAI(i) { const D = aiD(); return {t: 1 + i * 0.3, step: 0, nextAtk: D.first + rnd(0, 40), wave: D.wave, rival: -1, provoked: -1, hit: null, defT: 0, expT: 0}; }
 function aiTick(p) {
-  const D = DIFF[G.set.diff], a = p.ai, R = RACES[p.race];
+  const D = aiD(), a = p.ai, R = RACES[p.race];
   const mine = G.ents.filter(e => !e.dead && e.owner === p.id && e.k !== 'r');
   const hq = mine.find(e => e.k === 'b' && e.type === 'hq' && e.built) || mine.find(e => e.k === 'b' && e.type === 'hq');
   if (!hq) return;
@@ -1342,11 +1358,11 @@ function aiTick(p) {
   if (p.cap - p.sup < 5 && !powerBuilding && p.cap < 200) aiBuild(p, 'power', hq, workers);
   // build order
   else if (sites.length < 2) {
-    const want = AI_ORDER[a.step];
+    const want = a.step < (D.steps || 99) ? AI_ORDER[a.step] : null;
     if (want) {
       if (!reqMet(p.id, want)) { /* wait */ }
       else if (aiBuild(p, want, hq, workers)) a.step++;
-    } else if (p.min > 400 && Math.random() < 0.3) aiBuild(p, ['barracks', 'factory', 'turret', 'power'][Math.random() * 4 | 0], hq, workers);
+    } else if ((D.steps || 99) >= 99 && p.min > 400 && Math.random() < 0.3) aiBuild(p, ['barracks', 'factory', 'turret', 'power'][Math.random() * 4 | 0], hq, workers);
   }
   // expansion when home minerals run low
   const nearMin = G.ents.filter(r => r.k === 'r' && !r.dead && r.kind === 'min' && depots.some(d => dist(d.x, d.y, r.x, r.y) < 13 * T)).length;
@@ -1364,9 +1380,9 @@ function aiTick(p) {
   // army production
   const prod = mine.filter(e => e.k === 'b' && e.built && BS(e).trains && e.type !== 'hq');
   for (const b of prod) {
-    if (b.q.length >= 2 || army.length >= D.max + 10 || p.sup + 4 > p.cap) continue;
+    if (b.q.length >= (D.gap ? 1 : 2) || army.length >= D.max + (D.extra ?? 10) || p.sup + 4 > p.cap || G.time < (b.aiGap || 0)) continue;
     const opts = BS(b).trains.filter(u => !canTrain(b, u));
-    if (opts.length && p.min > 60) enqueue(b, opts[Math.random() * opts.length | 0]);
+    if (opts.length && p.min > 60) { enqueue(b, opts[Math.random() * opts.length | 0]); b.aiGap = G.time + (D.gap || 0); }
   }
   // pick a rival clan
   const alive = G.players.filter(q => q.alive && q.id !== p.id);
@@ -1403,7 +1419,7 @@ function aiTick(p) {
     if (loose.length > 0 && loose.length < 4) orderUnits(loose, 'move', hq.x + (MW * T / 2 - hq.x) * 0.15, hq.y + (MH * T / 2 - hq.y) * 0.15);
   }
   // special ability
-  if (abilityReady(p) && p.en >= R.ab.cost + 40 && G.set.diff !== 'easy') {
+  if (abilityReady(p) && p.en >= R.ab.cost + 40 && (G.set.level ? D.ab : G.set.diff !== 'easy')) {
     const fighter = army.find(u => u.o.t === 'attack' || (u.o.t === 'amove' && u.o.tid));
     if (fighter) {
       const tg = get(fighter.o.t === 'attack' ? fighter.o.id : fighter.o.tid);
@@ -2349,7 +2365,7 @@ function updateTop() {
   const p = G.players[0];
   $('rMin').textContent = fmt(p.min); $('rEn').textContent = fmt(p.en);
   $('rPop').textContent = p.sup + '/' + p.cap; $('rPop').style.color = p.sup >= p.cap ? '#ff7a7a' : '';
-  $('rRace').textContent = RACES[p.race].short + ' · ' + G.set.diff;
+  $('rRace').textContent = RACES[p.race].short + ' · ' + (G.set.level ? 'Lv ' + G.set.level : G.set.diff);
   $('bSpeed').textContent = SPEED_LABEL[G.set.speed];
 }
 
@@ -2390,6 +2406,12 @@ function gameOver(win) {
   $('oSub').textContent = win ? 'The planet bows to the ' + RACES[G.players[0].race].name + '.' : 'Your command center has fallen.';
   const s = G.stats;
   $('oStats').innerHTML = [['Time', fmtTime(G.time)], ['Minerals harvested', s.mined], ['Units trained', s.trained], ['Structures built', s.built], ['Enemies destroyed', s.kills], ['Enemy structures razed', s.razed], ['Units lost', s.lost]].map(r => '<span>' + r[0] + '</span><b>' + r[1] + '</b>').join('');
+  const lv = G.set.level, next = win && lv && lv < LEVELS.length;
+  if (next && lv + 1 > unlockedLevel()) { localStorage.setItem('sw_level', lv + 1); $('oSub').textContent += ' Level ' + (lv + 1) + ' (' + LEVELS[lv].name + ') unlocked!'; }
+  if (win && lv === LEVELS.length) $('oSub').textContent += ' You have conquered every level!';
+  $('oNext').classList.toggle('hidden', !next);
+  $('oNew').classList.toggle('go', !next); $('oNew').classList.toggle('alt', !!next);
+  $('oNew').textContent = win || !lv ? 'New Game' : 'Retry Level ' + lv;
   $('over').classList.remove('hidden');
   localStorage.removeItem('sw_save');
   sfx(win ? 'build' : 'alert');
@@ -2777,6 +2799,8 @@ function initState(set, seed) {
     dragonMax: 0, dragonNext: 0, stats: {mined: 0, trained: 0, built: 0, kills: 0, lost: 0, razed: 0, blost: 0}, obj: 0, fogT: 0, slowT: 0, autoT: 90, alertT: -99, dirty: false, paused: false, over: false, ruins: [], clusters: []};
 }
 function newGame(set) {
+  set = Object.assign({}, set);
+  if (set.level) set.enemies = LEVELS[set.level - 1].enemies;
   const seed = (Math.random() * 1e9) | 0;
   const n = set.enemies + 1;
   const map = genMap(seed, MAPS[set.map], n, set.planet);
@@ -2819,16 +2843,20 @@ function startPlaying() {
 }
 
 /* ============================== MENUS ============================== */
-const SETUP = Object.assign({planet: 'verdant', race: 'human', map: 'large', enemies: 3, diff: 'normal', speed: 'normal'}, JSON.parse(localStorage.getItem('sw_setup') || '{}'));
+const SETUP = Object.assign({planet: 'verdant', race: 'human', map: 'large', enemies: 1, diff: 'normal', speed: 'normal', level: 1}, JSON.parse(localStorage.getItem('sw_setup') || '{}'));
 let menuAnim = true;
 function buildSetup() {
   $('raceCards').innerHTML = ['human', 'alien', 'robot'].map(k => '<button class="rc' + (SETUP.race === k ? ' on' : '') + '" data-r="' + k + '"><img src="' + icon(k, 'u', k === 'alien' ? 'u4' : k === 'robot' ? 'u4' : 'u4') + '"><div class="rn">' + RACES[k].short + '</div><div style="font-size:10px;color:#8ab">' + RACES[k].name + '</div></button>').join('');
   $('raceDesc').innerHTML = RACES[SETUP.race].desc;
   $('planetDesc').innerHTML = PLANETS[SETUP.planet].desc;
+  const un = unlockedLevel(); SETUP.level = Math.min(Math.max(1, SETUP.level || 1), un);
+  $('lvlSeg').innerHTML = LEVELS.map((L, i) => '<button data-v="' + (i + 1) + '"' + (i + 1 > un ? ' disabled' : '') + '>' + (i + 1 > un ? '🔒' : i + 1) + '</button>').join('');
+  const L = LEVELS[SETUP.level - 1];
+  $('lvlDesc').innerHTML = '<b>Level ' + SETUP.level + ': ' + L.name + '</b> · ' + L.desc + (un < LEVELS.length ? '<br><span style="color:#8ab">Win to unlock the next level.</span>' : '');
   document.querySelectorAll('.seg').forEach(s => s.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(SETUP[s.dataset.k]) === b.dataset.v)));
 }
 $('raceCards').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) { SETUP.race = b.dataset.r; buildSetup(); } });
-document.querySelectorAll('.seg').forEach(s => s.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = s.dataset.k; SETUP[k] = k === 'enemies' ? +b.dataset.v : b.dataset.v; buildSetup(); }));
+document.querySelectorAll('.seg').forEach(s => s.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = s.dataset.k; if (b.disabled) return; SETUP[k] = k === 'enemies' || k === 'level' ? +b.dataset.v : b.dataset.v; buildSetup(); }));
 $('mNew').addEventListener('click', () => { audioUnlock(); $('mMain').classList.add('hidden'); $('mSetup').classList.remove('hidden'); buildSetup(); });
 $('mBack').addEventListener('click', () => { $('mSetup').classList.add('hidden'); $('mMain').classList.remove('hidden'); });
 $('mStart').addEventListener('click', () => { audioUnlock(); localStorage.setItem('sw_setup', JSON.stringify(SETUP)); newGame(SETUP); sfx('build'); });
@@ -2842,6 +2870,7 @@ $('pLayout').addEventListener('click', () => { const ks = ['auto', 'portrait', '
 $('pSound').addEventListener('click', () => { PREF.sound = !PREF.sound; savePrefs(); refreshPauseLabels(); });
 $('pHelp').addEventListener('click', () => $('helpOv').classList.remove('hidden'));
 $('pQuit').addEventListener('click', () => { saveGame(true); G = null; showMenu(); });
+$('oNext').addEventListener('click', () => { const set = Object.assign({}, G.set, {level: G.set.level + 1}); SETUP.level = set.level; localStorage.setItem('sw_setup', JSON.stringify(SETUP)); G = null; newGame(set); sfx('build'); });
 $('oNew').addEventListener('click', () => { G = null; showMenu(); $('mMain').classList.add('hidden'); $('mSetup').classList.remove('hidden'); buildSetup(); });
 $('oMenu').addEventListener('click', () => { G = null; showMenu(); });
 function refreshPauseLabels() { $('pLayout').textContent = 'Layout: ' + PREF.layout[0].toUpperCase() + PREF.layout.slice(1); $('pSound').textContent = 'Sound: ' + (PREF.sound ? 'On' : 'Off'); $('pLoad').classList.toggle('dis', !hasSave()); }
