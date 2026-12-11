@@ -55,6 +55,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 .toast.good{border-color:rgba(93,255,138,.6);color:#c8ffd8}
 /* portrait: keep mode banner above objective strip */
 .portrait #modeBar{bottom:58px}
+#advisor{position:absolute;z-index:6;left:50%;transform:translateX(-50%);width:min(94%,420px);padding:10px 12px;border-radius:12px;border:1px solid #ffc24a;background:linear-gradient(rgba(40,28,6,.96),rgba(20,14,4,.96));box-shadow:0 0 18px rgba(255,194,74,.35);animation:tin .25s ease-out}
+.portrait #advisor{bottom:60px}
+.landscape #advisor{bottom:10px}
+#advisor .advT{font-size:11px;letter-spacing:3px;color:#ffc24a;font-weight:800}
+#advisor .advM{font-size:14px;color:#fff3d6;margin:4px 0 8px;line-height:1.3}
+#advisor .advB{display:flex;gap:6px}
+#advisor .advB button{flex:1;min-height:44px;border-radius:9px;border:1px solid rgba(255,194,74,.6);background:#2a1d06;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.5px}
+#advisor .advB button.go{background:linear-gradient(#8a5a10,#4a2e05);border-color:#ffc24a}
 @keyframes tin{from{opacity:0;transform:translateY(-6px)}to{opacity:1}}
 #modeBar{position:absolute;z-index:4;left:50%;transform:translateX(-50%);bottom:10px;padding:7px 14px;border-radius:20px;background:rgba(255,190,40,.92);color:#201400;font-weight:800;font-size:13px;letter-spacing:.5px;pointer-events:none;white-space:nowrap}
 #panel{grid-area:panel;background:linear-gradient(#0a1422,#050a12);border-top:1px solid var(--cy2);padding:6px 6px calc(6px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden}
@@ -133,6 +141,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div id="obj"></div>
     <div id="toasts"></div>
     <div id="modeBar" class="hidden"></div>
+    <div id="advisor" class="hidden"><div class="advT">🤖 AI ADVISOR</div><div class="advM" id="advMsg"></div><div class="advB" id="advBtns"></div></div>
     <div id="mmWrap"><canvas id="mm"></canvas><button id="mmClose">✕</button></div>
     <button id="mmToggle">MAP</button>
     <div id="fbtns">
@@ -325,9 +334,9 @@ const BS = e => RACES[e.race].b[e.type];
 const S = e => e.k === 'u' ? US(e) : BS(e);
 
 const DIFF = {
-  easy:   {tick: 2.0, workers: 9,  first: 480, interval: 160, wave: 6,  grow: 1, mult: 0.85, max: 18},
-  normal: {tick: 1.2, workers: 13, first: 360, interval: 115, wave: 8,  grow: 2, mult: 1.0,  max: 32},
-  hard:   {tick: 0.8, workers: 17, first: 250, interval: 85,  wave: 10, grow: 3, mult: 1.3,  max: 48}
+  easy:   {tick: 2.0, workers: 9,  first: 720, interval: 160, wave: 6,  grow: 1, mult: 0.85, max: 18},
+  normal: {tick: 1.2, workers: 13, first: 600, interval: 115, wave: 8,  grow: 2, mult: 1.0,  max: 32},
+  hard:   {tick: 0.8, workers: 17, first: 600, interval: 85,  wave: 10, grow: 3, mult: 1.3,  max: 48}
 };
 const AI_ORDER = ['power', 'barracks', 'power', 'turret', 'barracks', 'factory', 'power', 'power', 'air', 'turret', 'factory', 'power', 'barracks', 'power', 'power', 'turret', 'power'];
 
@@ -684,6 +693,22 @@ function orderUnits(units, type, x, y, ent) {
     u.o = {t: 'move', x: gx, y: gy}; setPath(u, gx, gy);
   });
 }
+// send a worker to the best resource near one of its owner's drop-off buildings (minerals first)
+function autoMine(u) {
+  if (u.carry && nearestDepot(u)) { u.o = {t: 'mine', rid: 0, kind: u.ck, ph: 'back', tm: 0, tries: 0}; u.path = null; return true; }
+  const depots = G.ents.filter(e => e.k === 'b' && !e.dead && e.owner === u.owner && e.built && BS(e).depot);
+  if (!depots.length) return false;
+  for (const kind of ['min', 'cry']) {
+    let best = null, bd = 1e9;
+    for (const r of G.ents) {
+      if (r.k !== 'r' || r.dead || r.kind !== kind || !depots.some(d => dist(d.x, d.y, r.x, r.y) < 14 * T)) continue;
+      const d = dist(u.x, u.y, r.x, r.y) + (G.resLoad[r.id] || 0) * 60;
+      if (d < bd) { bd = d; best = r; }
+    }
+    if (best) { orderUnits([u], 'mine', best.x, best.y, best); return true; }
+  }
+  return false;
+}
 function nearestDepot(u) {
   let best = null, bd = 1e9;
   for (const e of G.ents) if (e.k === 'b' && !e.dead && e.owner === u.owner && e.built && BS(e).depot) { const d = dist(u.x, u.y, e.x, e.y); if (d < bd) { bd = d; best = e; } }
@@ -740,20 +765,21 @@ function startConstruction(owner, type, tx, ty, builder) {
 }
 
 /* ============================== PRODUCTION ============================== */
+const QMAX = 10; // units per building queue
 function canTrain(b, utype) {
   const p = G.players[b.owner], st = RACES[b.race].units[utype];
   if (!b.built) return 'Still under construction';
-  if (b.q.length >= 5) return 'Queue is full';
+  if (b.q.length >= QMAX) return 'Queue is full (' + QMAX + ' max)';
   if (p.min < st.cost[0]) return 'Not enough minerals';
   if (p.en < st.cost[1]) return 'Not enough energy';
-  if (p.sup + st.sup > p.cap) return 'Population cap reached: build a ' + RACES[p.race].bn.power;
   return '';
 }
 function enqueue(b, utype) {
   const why = canTrain(b, utype); if (why) return why;
   const p = G.players[b.owner], st = RACES[b.race].units[utype];
-  p.min -= st.cost[0]; p.en -= st.cost[1]; p.sup += st.sup;
+  p.min -= st.cost[0]; p.en -= st.cost[1];
   b.q.push({u: utype, t: 0});
+  if (b.owner === 0) { b.lastU = utype; if (b.auto && b.auto.on && !b.auto.tpl.includes(utype)) b.auto.tpl.push(utype); }
   return '';
 }
 function cancelQueue(b, idx) {
@@ -801,7 +827,7 @@ function update(dt) {
     const p = G.players[e.owner];
     if (e.k === 'u') p.sup += US(e).sup;
     else {
-      for (const q of e.q) p.sup += RACES[e.race].units[q.u].sup;
+      if (e.q.length && e.q[0].on) p.sup += RACES[e.race].units[e.q[0].u].sup; // only the unit in production holds population
       if (e.built) { const st = BS(e); p.cap += st.supply || 0; p.inc += st.energy || 0; }
     }
   }
@@ -821,7 +847,7 @@ function update(dt) {
     G.slowT = 1;
     G.resLoad = {};
     for (const e of G.ents) if (e.k === 'u' && !e.dead && e.o.t === 'mine' && e.o.rid) G.resLoad[e.o.rid] = (G.resLoad[e.o.rid] || 0) + 1;
-    checkObjectives(); checkEnd(); dragonRespawn();
+    checkObjectives(); checkEnd(); dragonRespawn(); autoQueueTick(1);
   }
   for (const p of G.players) if (p.ai && p.alive) { p.ai.t -= dt; if (p.ai.t <= 0) { p.ai.t = DIFF[G.set.diff].tick; aiTick(p); } }
   if (G.dirty) { G.ents = G.ents.filter(e => !e.dead); G.dirty = false; }
@@ -879,6 +905,8 @@ function updateUnit(u, dt) {
         u.scanT = 0.5;
         if (!st.worker) { const t = findTarget(u, st.sight * T, st); if (t) u.o = {t: 'attack', id: t.id, auto: 1, hx: u.x, hy: u.y}; }
       }
+      // engineers never stay idle: after 5 seconds they go back to harvesting
+      if (st.worker) { u.idleT = (u.idleT || 0) + dt; if (u.idleT >= 5) { u.idleT = 0; autoMine(u); } }
       u.aim = angLerp(u.aim, u.ang, dt * 3);
       break;
     }
@@ -1028,14 +1056,82 @@ function updateBuilding(b, dt) {
       if (b.cd <= 0 && Math.abs(angLerp(b.aim, a, 1) - b.aim) < 0.3) { fire(b, t, st.w); b.cd = st.w.cd; }
     } else b.aim += dt * 0.3;
   }
+  b.wait = 0;
   if (b.q.length) {
-    const it = b.q[0], ust = R.units[it.u];
+    const it = b.q[0], ust = R.units[it.u], p = G.players[b.owner];
+    if (!it.on) {
+      if (p.sup + ust.sup > p.cap) {
+        b.wait = 1;
+        if (b.owner === 0 && !b.auto && G.time - (G.popToastT || -99) > 12) { G.popToastT = G.time; toast('Production paused: population cap reached. Build a ' + R.bn.power + '!', 'bad'); sfx('alert'); }
+        return;
+      }
+      it.on = 1; p.sup += ust.sup;
+    }
     it.t += dt;
     if (it.t >= ust.time) {
       b.q.shift(); const u = spawnUnit(b, it.u);
       if (b.owner === 0) { sfx('ready'); if (G.time - (G.readyToastT || 0) > 2.5) { toast(ust.name + ' ready'); G.readyToastT = G.time; } }
     }
   }
+}
+
+/* ============================== AUTO QUEUE + AI ADVISOR ============================== */
+// A player building with auto-queue keeps production running by cycling through its chosen units.
+// When it gets stuck it pauses and the advisor explains what is needed; it resumes only on Continue.
+const AUTO_DEPTH = 2; // units kept waiting in line (avoids locking up resources)
+function autoQueueTick(dt) {
+  for (const b of G.ents) {
+    if (b.dead || b.k !== 'b' || b.owner !== 0 || !b.built || !b.auto || !b.auto.on || b.auto.paused) continue;
+    const A = b.auto, p = G.players[0];
+    if (G.time < (A.graceT || 0)) continue;
+    if (b.wait) { if (!G.ents.some(e => !e.dead && e.k === 'b' && e.owner === 0 && e.type === 'power' && !e.built)) A.paused = 'pop'; continue; } // a power site on the way: just wait
+    let guard = 0;
+    while (b.q.length < AUTO_DEPTH && guard++ < AUTO_DEPTH) {
+      const u = A.tpl[A.i % A.tpl.length];
+      if (canTrain(b, u)) break;
+      enqueue(b, u); A.i++;
+    }
+    // queue ran dry because we can't pay: give it a little while, then ask for help
+    if (!b.q.length) {
+      A.starve = (A.starve || 0) + dt;
+      if (A.starve >= 15) { const u = RACES[b.race].units[A.tpl[A.i % A.tpl.length]]; A.paused = p.min < u.cost[0] ? 'min' : 'en'; A.starve = 0; }
+    } else A.starve = 0;
+  }
+  advisorCheck();
+}
+function setAuto(b, on) {
+  const st = BS(b);
+  if (!on) { b.auto = null; return; }
+  const tpl = [];
+  for (const q of b.q) if (!tpl.includes(q.u)) tpl.push(q.u);
+  if (!tpl.length) tpl.push(b.lastU && st.trains.includes(b.lastU) ? b.lastU : st.trains[0]);
+  b.auto = {on: 1, tpl, i: 0, paused: '', starve: 0, graceT: 0};
+  autoQueueTick(0);
+}
+function advisorCheck() {
+  if (G.advice) return;
+  const paused = G.ents.filter(b => !b.dead && b.k === 'b' && b.owner === 0 && b.auto && b.auto.on && b.auto.paused);
+  if (!paused.length) return;
+  const reason = paused[0].auto.paused, ids = paused.filter(b => b.auto.paused === reason).map(b => b.id);
+  const R = RACES[G.players[0].race], p = G.players[0], names = [...new Set(ids.map(id => BS(get(id)).name))].join(', ');
+  let msg, fix = null;
+  if (reason === 'pop') { msg = 'Commander, we need more power. Population is maxed at ' + p.sup + '/' + p.cap + ', so the ' + names + ' has stopped. Build a ' + R.bn.power + ' to raise the cap.'; fix = {a: 'b:power', l: 'Build ' + R.bn.power}; }
+  else if (reason === 'min') { msg = 'Commander, we are out of minerals. Auto-production at the ' + names + ' is on hold. Train more ' + R.units.worker.name + 's or expand to a new mineral field.'; fix = {a: 't:worker', l: 'Train ' + R.units.worker.name}; }
+  else { msg = 'Commander, we are low on energy. Auto-production at the ' + names + ' is on hold. Build a ' + R.bn.power + ' or harvest energy crystals.'; fix = {a: 'b:power', l: 'Build ' + R.bn.power}; }
+  G.advice = {reason, ids, fix};
+  $('advMsg').textContent = msg;
+  $('advBtns').innerHTML = (fix ? '<button data-adv="fix">' + fix.l + '</button>' : '') + '<button class="go" data-adv="cont">Continue</button><button data-adv="stop">Stop Auto</button>';
+  $('advisor').classList.remove('hidden');
+  sfx('alert');
+}
+function advisorAnswer(kind) {
+  const A = G.advice; if (!A) return;
+  $('advisor').classList.add('hidden'); G.advice = null;
+  for (const id of A.ids) { const b = get(id); if (!b || !b.auto) continue; if (kind === 'stop') b.auto = null; else { b.auto.paused = ''; b.auto.starve = 0; b.auto.graceT = G.time + 4; } }
+  if (kind === 'fix' && A.fix) act(A.fix.a);
+  else if (kind === 'stop') toast('Auto queue stopped');
+  else toast('Auto queue resumed', 'good');
+  uiDirty();
 }
 
 /* ============================== COMBAT ============================== */
@@ -1074,7 +1170,14 @@ function damage(t, amt, src, w) {
   if (t.race === 'wild') t.dmgTaken = (t.dmgTaken || 0) + a;
   const owner = src ? src.owner : -1;
   const p = G.players[t.owner];
-  if (p.ai) p.ai.hit = {x: t.x, y: t.y, t: G.time, by: owner};
+  if (p.ai) {
+    p.ai.hit = {x: t.x, y: t.y, t: G.time, by: owner};
+    // a clan is provoked when another clan deliberately attacks it (not when its own units pick a fight)
+    if (owner >= 0 && owner !== t.owner && G.players[owner] && G.players[owner].race !== 'wild' && p.ai.provoked < 0 && src && src.k === 'u' && src.o && (src.o.t === 'amove' || src.o.t === 'patrol' || (src.o.t === 'attack' && !src.o.auto))) {
+      p.ai.provoked = owner;
+      if (owner === 0) { toast('⚠ ' + p.name + ' is retaliating against your attack!', 'bad'); }
+    }
+  }
   if (t.owner === 0 && owner !== 0) {
     if (G.time - G.alertT > 12) { G.alertT = G.time; G.alertPos = {x: t.x, y: t.y}; toast('⚠ We are under attack! (tap to view)', 'bad', () => { cam.x = G.alertPos.x; cam.y = G.alertPos.y; }); sfx('alert'); }
   }
@@ -1184,7 +1287,7 @@ function updateStrikes(dt) {
 }
 
 /* ============================== AI ============================== */
-function newAI(i) { const D = DIFF[G.set.diff]; return {t: 1 + i * 0.3, step: 0, nextAtk: D.first + rnd(-20, 30), wave: D.wave, rival: -1, hit: null, defT: 0, expT: 0}; }
+function newAI(i) { const D = DIFF[G.set.diff]; return {t: 1 + i * 0.3, step: 0, nextAtk: D.first + rnd(0, 40), wave: D.wave, rival: -1, provoked: -1, hit: null, defT: 0, expT: 0}; }
 function aiTick(p) {
   const D = DIFF[G.set.diff], a = p.ai, R = RACES[p.race];
   const mine = G.ents.filter(e => !e.dead && e.owner === p.id && e.k !== 'r');
@@ -1238,7 +1341,7 @@ function aiTick(p) {
   // army production
   const prod = mine.filter(e => e.k === 'b' && e.built && BS(e).trains && e.type !== 'hq');
   for (const b of prod) {
-    if (b.q.length >= 2 || army.length >= D.max + 10) continue;
+    if (b.q.length >= 2 || army.length >= D.max + 10 || p.sup + 4 > p.cap) continue;
     const opts = BS(b).trains.filter(u => !canTrain(b, u));
     if (opts.length && p.min > 60) enqueue(b, opts[Math.random() * opts.length | 0]);
   }
@@ -1253,12 +1356,16 @@ function aiTick(p) {
     a.defT = G.time + 6;
     const def = army.filter(u => u.o.t !== 'attack' && dist(u.x, u.y, hq.x, hq.y) < 35 * T);
     orderUnits(def, 'amove', a.hit.x, a.hit.y);
-    if (a.hit.by >= 0 && a.hit.by !== p.id && Math.random() < 0.5) a.rival = a.hit.by;
+    if (a.hit.by >= 0 && a.hit.by !== p.id && G.players[a.hit.by].race !== 'wild' && Math.random() < 0.5) a.rival = a.hit.by;
   }
   // attack waves
   const idleArmy = army.filter(u => u.o.t === 'idle' || (u.o.t === 'move'));
-  if (G.time >= a.nextAtk && idleArmy.length >= a.wave) {
-    if (Math.random() < 0.3) a.rival = alive[Math.random() * alive.length | 0].id;
+  const peace = G.time < D.first, prov = a.provoked >= 0 && G.players[a.provoked].alive;
+  // before ~10 minutes clans only build up, except to strike back at whoever attacked them
+  if ((!peace && G.time >= a.nextAtk || prov && G.time >= (a.retT || 0)) && idleArmy.length >= (peace ? Math.ceil(a.wave / 2) : a.wave)) {
+    if (peace) a.rival = a.provoked;
+    else if (Math.random() < 0.3) a.rival = alive[Math.random() * alive.length | 0].id;
+    a.retT = G.time + D.interval;
     const targets = G.ents.filter(e => e.k === 'b' && !e.dead && e.owner === a.rival);
     if (targets.length) {
       targets.sort((x, y) => dist(x.x, x.y, hq.x, hq.y) - dist(y.x, y.y, hq.x, hq.y));
@@ -2181,12 +2288,12 @@ function renderPanel() {
     grid = btn('desel', 'Close', {g: '✕'});
   } else if (sel[0].k === 'b') {
     const b = sel[0], st = BS(b);
-    head = headHTML(icon(b.race, 'b', b.type), st.name, (b.built ? 'HP ' + Math.ceil(b.hp) + '/' + st.hp : 'Under construction') + (st.supply && b.built ? ' · +' + st.supply + ' pop' : ''), hpBar(b.hp / st.hp) + (b.built ? '' : '<div class="pbar"><i id="dynProg"></i></div>') +
+    head = headHTML(icon(b.race, 'b', b.type), st.name, (b.built ? 'HP ' + Math.ceil(b.hp) + '/' + st.hp : 'Under construction') + (st.supply && b.built ? ' · +' + st.supply + ' pop' : '') + (b.q.length ? ' · Queue ' + b.q.length + '/' + QMAX : '') + (b.wait ? ' · <b style="color:#ff7a7a">NEED POPULATION</b>' : '') + (b.auto ? (b.auto.paused ? ' · <b style="color:#ffc24a">AUTO PAUSED</b>' : ' · <b style="color:#5dff8a">AUTO ' + b.auto.tpl.map(k => RACES[b.race].units[k].name).join(' + ') + '</b>') : ''), hpBar(b.hp / st.hp) + (b.built ? '' : '<div class="pbar"><i id="dynProg"></i></div>') +
       (b.q.length ? '<div class="qrow">' + b.q.map((q, i) => '<button class="qi" data-a="cq:' + i + '"><img src="' + icon(b.race, 'u', q.u) + '">' + (i === 0 ? '<div class="pbar"><i id="dynQ"></i></div>' : '') + '</button>').join('') + '</div>' : ''));
     if (!b.built) grid = btn('cancelSite', 'Cancel', {g: '✕', cls: 'red', cost: 'refund 75%'});
     else {
-      for (const k of st.trains || []) { const u = RACES[b.race].units[k], why = canTrain(b, k); grid += btn('q:' + k, u.name, {img: icon(b.race, 'u', k), cost: costStr(u.cost), dis: !!why}); }
-      if (st.trains) grid += btn('rally', 'Rally', {g: '⚑'});
+      for (const k of st.trains || []) { const u = RACES[b.race].units[k], why = canTrain(b, k), n = b.q.filter(q => q.u === k).length; grid += btn('q:' + k, u.name, {img: icon(b.race, 'u', k), cost: costStr(u.cost), dis: !!why, q: n ? '×' + n : ''}); }
+      if (st.trains) grid += btn('auto', b.auto ? 'Auto: On' : 'Auto Queue', {g: '♻', cls: b.auto ? (b.auto.paused ? 'red' : 'grn') : ''}) + btn('rally', 'Rally', {g: '⚑'});
       if (b.type === 'hq') grid += btn('build', 'Build', {g: '🏗'});
     }
     grid += btn('desel', 'Close', {g: '✕'});
@@ -2364,6 +2471,7 @@ function act(a) {
     case 'q': { const b = selEnts()[0]; if (b) { const why = enqueue(b, arg); if (why) toast(why, 'bad'); } break; }
     case 'cq': { const b = selEnts()[0]; if (b) cancelQueue(b, +arg); break; }
     case 'rally': setMode('rally', 'RALLY: tap where new units gather'); break;
+    case 'auto': { const b = selEnts()[0]; if (!b || b.k !== 'b') break; setAuto(b, !b.auto); toast(b.auto ? 'Auto queue ON: ' + b.auto.tpl.map(k => R.units[k].name).join(' + ') + '. Queue other units to add them to the cycle.' : 'Auto queue OFF', b.auto ? 'good' : ''); break; }
     case 'cancelSite': {
       const b = selEnts()[0]; if (!b || b.built) break;
       const st = BS(b); p.min += Math.floor(st.cost[0] * 0.75); p.en += Math.floor(st.cost[1] * 0.75);
@@ -2519,6 +2627,7 @@ mmEl.addEventListener('pointerdown', e => { if (!G) return; e.preventDefault(); 
 mmEl.addEventListener('pointermove', e => { if (mmDown) { e.preventDefault(); mmNav(e); } });
 mmEl.addEventListener('pointerup', () => mmDown = false); mmEl.addEventListener('pointercancel', () => mmDown = false);
 
+$('advBtns').addEventListener('pointerdown', e => { const b = e.target.closest('[data-adv]'); if (b && G) { e.preventDefault(); sfx('click'); advisorAnswer(b.dataset.adv); } });
 $('pGrid').addEventListener('pointerdown', e => { const b = e.target.closest('[data-a]'); if (b && G) { e.preventDefault(); act(b.dataset.a); } });
 $('pHead').addEventListener('pointerdown', e => { const b = e.target.closest('[data-a]'); if (b && G) { e.preventDefault(); act(b.dataset.a); } });
 $('bBox').addEventListener('click', () => { INP.boxOn = !INP.boxOn; $('bBox').classList.toggle('on', INP.boxOn); toast(INP.boxOn ? 'Drag-select ON: drag to box units, use two fingers to scroll' : 'Drag-select OFF: drag to scroll'); });
@@ -2677,6 +2786,7 @@ function newGame(set) {
 function startPlaying() {
   $('menu').classList.add('hidden'); $('over').classList.add('hidden'); $('pause').classList.add('hidden');
   menuAnim = false;
+  $('advisor').classList.add('hidden'); G.advice = null;
   setSel([]); setMode(null);
   applyLayout(); applyMM();
   gridBuild(); updateFog();
