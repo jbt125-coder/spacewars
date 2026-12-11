@@ -325,9 +325,9 @@ const BS = e => RACES[e.race].b[e.type];
 const S = e => e.k === 'u' ? US(e) : BS(e);
 
 const DIFF = {
-  easy:   {tick: 2.0, workers: 9,  first: 480, interval: 160, wave: 6,  grow: 1, mult: 0.85, max: 18},
-  normal: {tick: 1.2, workers: 13, first: 360, interval: 115, wave: 8,  grow: 2, mult: 1.0,  max: 32},
-  hard:   {tick: 0.8, workers: 17, first: 250, interval: 85,  wave: 10, grow: 3, mult: 1.3,  max: 48}
+  easy:   {tick: 2.0, workers: 9,  first: 720, interval: 160, wave: 6,  grow: 1, mult: 0.85, max: 18},
+  normal: {tick: 1.2, workers: 13, first: 600, interval: 115, wave: 8,  grow: 2, mult: 1.0,  max: 32},
+  hard:   {tick: 0.8, workers: 17, first: 600, interval: 85,  wave: 10, grow: 3, mult: 1.3,  max: 48}
 };
 const AI_ORDER = ['power', 'barracks', 'power', 'turret', 'barracks', 'factory', 'power', 'power', 'air', 'turret', 'factory', 'power', 'barracks', 'power', 'power', 'turret', 'power'];
 
@@ -756,19 +756,19 @@ function startConstruction(owner, type, tx, ty, builder) {
 }
 
 /* ============================== PRODUCTION ============================== */
+const QMAX = 10; // units per building queue
 function canTrain(b, utype) {
   const p = G.players[b.owner], st = RACES[b.race].units[utype];
   if (!b.built) return 'Still under construction';
-  if (b.q.length >= 5) return 'Queue is full';
+  if (b.q.length >= QMAX) return 'Queue is full (' + QMAX + ' max)';
   if (p.min < st.cost[0]) return 'Not enough minerals';
   if (p.en < st.cost[1]) return 'Not enough energy';
-  if (p.sup + st.sup > p.cap) return 'Population cap reached: build a ' + RACES[p.race].bn.power;
   return '';
 }
 function enqueue(b, utype) {
   const why = canTrain(b, utype); if (why) return why;
   const p = G.players[b.owner], st = RACES[b.race].units[utype];
-  p.min -= st.cost[0]; p.en -= st.cost[1]; p.sup += st.sup;
+  p.min -= st.cost[0]; p.en -= st.cost[1];
   b.q.push({u: utype, t: 0});
   return '';
 }
@@ -817,7 +817,7 @@ function update(dt) {
     const p = G.players[e.owner];
     if (e.k === 'u') p.sup += US(e).sup;
     else {
-      for (const q of e.q) p.sup += RACES[e.race].units[q.u].sup;
+      if (e.q.length && e.q[0].on) p.sup += RACES[e.race].units[e.q[0].u].sup; // only the unit in production holds population
       if (e.built) { const st = BS(e); p.cap += st.supply || 0; p.inc += st.energy || 0; }
     }
   }
@@ -1046,8 +1046,17 @@ function updateBuilding(b, dt) {
       if (b.cd <= 0 && Math.abs(angLerp(b.aim, a, 1) - b.aim) < 0.3) { fire(b, t, st.w); b.cd = st.w.cd; }
     } else b.aim += dt * 0.3;
   }
+  b.wait = 0;
   if (b.q.length) {
-    const it = b.q[0], ust = R.units[it.u];
+    const it = b.q[0], ust = R.units[it.u], p = G.players[b.owner];
+    if (!it.on) {
+      if (p.sup + ust.sup > p.cap) {
+        b.wait = 1;
+        if (b.owner === 0 && G.time - (G.popToastT || -99) > 12) { G.popToastT = G.time; toast('Production paused: population cap reached. Build a ' + R.bn.power + '!', 'bad'); sfx('alert'); }
+        return;
+      }
+      it.on = 1; p.sup += ust.sup;
+    }
     it.t += dt;
     if (it.t >= ust.time) {
       b.q.shift(); const u = spawnUnit(b, it.u);
@@ -1092,7 +1101,14 @@ function damage(t, amt, src, w) {
   if (t.race === 'wild') t.dmgTaken = (t.dmgTaken || 0) + a;
   const owner = src ? src.owner : -1;
   const p = G.players[t.owner];
-  if (p.ai) p.ai.hit = {x: t.x, y: t.y, t: G.time, by: owner};
+  if (p.ai) {
+    p.ai.hit = {x: t.x, y: t.y, t: G.time, by: owner};
+    // a clan is provoked when another clan deliberately attacks it (not when its own units pick a fight)
+    if (owner >= 0 && owner !== t.owner && G.players[owner] && G.players[owner].race !== 'wild' && p.ai.provoked < 0 && src && src.k === 'u' && src.o && (src.o.t === 'amove' || src.o.t === 'patrol' || (src.o.t === 'attack' && !src.o.auto))) {
+      p.ai.provoked = owner;
+      if (owner === 0) { toast('⚠ ' + p.name + ' is retaliating against your attack!', 'bad'); }
+    }
+  }
   if (t.owner === 0 && owner !== 0) {
     if (G.time - G.alertT > 12) { G.alertT = G.time; G.alertPos = {x: t.x, y: t.y}; toast('⚠ We are under attack! (tap to view)', 'bad', () => { cam.x = G.alertPos.x; cam.y = G.alertPos.y; }); sfx('alert'); }
   }
@@ -1202,7 +1218,7 @@ function updateStrikes(dt) {
 }
 
 /* ============================== AI ============================== */
-function newAI(i) { const D = DIFF[G.set.diff]; return {t: 1 + i * 0.3, step: 0, nextAtk: D.first + rnd(-20, 30), wave: D.wave, rival: -1, hit: null, defT: 0, expT: 0}; }
+function newAI(i) { const D = DIFF[G.set.diff]; return {t: 1 + i * 0.3, step: 0, nextAtk: D.first + rnd(0, 40), wave: D.wave, rival: -1, provoked: -1, hit: null, defT: 0, expT: 0}; }
 function aiTick(p) {
   const D = DIFF[G.set.diff], a = p.ai, R = RACES[p.race];
   const mine = G.ents.filter(e => !e.dead && e.owner === p.id && e.k !== 'r');
@@ -1256,7 +1272,7 @@ function aiTick(p) {
   // army production
   const prod = mine.filter(e => e.k === 'b' && e.built && BS(e).trains && e.type !== 'hq');
   for (const b of prod) {
-    if (b.q.length >= 2 || army.length >= D.max + 10) continue;
+    if (b.q.length >= 2 || army.length >= D.max + 10 || p.sup + 4 > p.cap) continue;
     const opts = BS(b).trains.filter(u => !canTrain(b, u));
     if (opts.length && p.min > 60) enqueue(b, opts[Math.random() * opts.length | 0]);
   }
@@ -1271,12 +1287,16 @@ function aiTick(p) {
     a.defT = G.time + 6;
     const def = army.filter(u => u.o.t !== 'attack' && dist(u.x, u.y, hq.x, hq.y) < 35 * T);
     orderUnits(def, 'amove', a.hit.x, a.hit.y);
-    if (a.hit.by >= 0 && a.hit.by !== p.id && Math.random() < 0.5) a.rival = a.hit.by;
+    if (a.hit.by >= 0 && a.hit.by !== p.id && G.players[a.hit.by].race !== 'wild' && Math.random() < 0.5) a.rival = a.hit.by;
   }
   // attack waves
   const idleArmy = army.filter(u => u.o.t === 'idle' || (u.o.t === 'move'));
-  if (G.time >= a.nextAtk && idleArmy.length >= a.wave) {
-    if (Math.random() < 0.3) a.rival = alive[Math.random() * alive.length | 0].id;
+  const peace = G.time < D.first, prov = a.provoked >= 0 && G.players[a.provoked].alive;
+  // before ~10 minutes clans only build up, except to strike back at whoever attacked them
+  if ((!peace && G.time >= a.nextAtk || prov && G.time >= (a.retT || 0)) && idleArmy.length >= (peace ? Math.ceil(a.wave / 2) : a.wave)) {
+    if (peace) a.rival = a.provoked;
+    else if (Math.random() < 0.3) a.rival = alive[Math.random() * alive.length | 0].id;
+    a.retT = G.time + D.interval;
     const targets = G.ents.filter(e => e.k === 'b' && !e.dead && e.owner === a.rival);
     if (targets.length) {
       targets.sort((x, y) => dist(x.x, x.y, hq.x, hq.y) - dist(y.x, y.y, hq.x, hq.y));
@@ -2199,11 +2219,11 @@ function renderPanel() {
     grid = btn('desel', 'Close', {g: '✕'});
   } else if (sel[0].k === 'b') {
     const b = sel[0], st = BS(b);
-    head = headHTML(icon(b.race, 'b', b.type), st.name, (b.built ? 'HP ' + Math.ceil(b.hp) + '/' + st.hp : 'Under construction') + (st.supply && b.built ? ' · +' + st.supply + ' pop' : ''), hpBar(b.hp / st.hp) + (b.built ? '' : '<div class="pbar"><i id="dynProg"></i></div>') +
+    head = headHTML(icon(b.race, 'b', b.type), st.name, (b.built ? 'HP ' + Math.ceil(b.hp) + '/' + st.hp : 'Under construction') + (st.supply && b.built ? ' · +' + st.supply + ' pop' : '') + (b.q.length ? ' · Queue ' + b.q.length + '/' + QMAX : '') + (b.wait ? ' · <b style="color:#ff7a7a">NEED POPULATION</b>' : ''), hpBar(b.hp / st.hp) + (b.built ? '' : '<div class="pbar"><i id="dynProg"></i></div>') +
       (b.q.length ? '<div class="qrow">' + b.q.map((q, i) => '<button class="qi" data-a="cq:' + i + '"><img src="' + icon(b.race, 'u', q.u) + '">' + (i === 0 ? '<div class="pbar"><i id="dynQ"></i></div>' : '') + '</button>').join('') + '</div>' : ''));
     if (!b.built) grid = btn('cancelSite', 'Cancel', {g: '✕', cls: 'red', cost: 'refund 75%'});
     else {
-      for (const k of st.trains || []) { const u = RACES[b.race].units[k], why = canTrain(b, k); grid += btn('q:' + k, u.name, {img: icon(b.race, 'u', k), cost: costStr(u.cost), dis: !!why}); }
+      for (const k of st.trains || []) { const u = RACES[b.race].units[k], why = canTrain(b, k), n = b.q.filter(q => q.u === k).length; grid += btn('q:' + k, u.name, {img: icon(b.race, 'u', k), cost: costStr(u.cost), dis: !!why, q: n ? '×' + n : ''}); }
       if (st.trains) grid += btn('rally', 'Rally', {g: '⚑'});
       if (b.type === 'hq') grid += btn('build', 'Build', {g: '🏗'});
     }
