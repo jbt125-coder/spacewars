@@ -171,7 +171,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="races" id="raceCards"></div>
     <div class="rdesc" id="raceDesc"></div>
     <div class="lbl">Planet</div>
-    <div class="seg" data-k="planet"><button data-v="verdant">Verdant World</button><button data-v="desert">Desert World</button></div>
+    <div class="seg" data-k="planet"><button data-v="verdant">Verdant World</button><button data-v="desert">Desert World</button><button data-v="volcanic">Volcanic World</button></div>
     <div class="rdesc" id="planetDesc" style="min-height:0"></div>
     <div class="lbl">Map size</div>
     <div class="seg" data-k="map"><button data-v="large">Large</button><button data-v="huge">Huge</button><button data-v="massive">Massive</button></div>
@@ -239,7 +239,8 @@ const SPEED_LABEL = {slow: '0.7×', normal: '1×', fast: '1.5×'};
 const TEAM = ['#36e2ff', '#ff4040', '#ffd23a', '#ff52d9', '#ff8f1f', '#8dff4f', '#ffb347'];
 const PLANETS = {
   verdant: {name: 'Verdant World', desc: 'Alien grasslands, forests, rivers and lakes.'},
-  desert: {name: 'Desert World', desc: 'Rock plateaus in a sea of dunes. <b>Sand dragons</b> hunt any ground unit on open sand. Stay on rock, fly, or cross fast.'}
+  desert: {name: 'Desert World', desc: 'Rock plateaus in a sea of dunes. <b>Sand dragons</b> hunt any ground unit on open sand. Stay on rock, fly, or cross fast.'},
+  volcanic: {name: 'Volcanic World', desc: 'Basalt plains cut by <b>lava rivers</b>. Cross on cooled crust bridges. Glowing hot ground burns ground units, and <b>volcanoes erupt</b>: get out of the red circles!'}
 };
 const CLAN = ['Your Empire', 'Crimson Clan', 'Golden Horde', 'Violet Syndicate', 'Ember Dominion', 'Verdant Pact'];
 const MINE_AMT = {min: 8, cry: 5}, MINE_TIME = {min: 1.9, cry: 2.4};
@@ -379,11 +380,13 @@ function costStr(c) { return c[0] + (c[1] ? ' · ' + c[1] + '⚡' : ''); }
 /* ============================== MAP ============================== */
 // Terrain: 0 grass/plateau, 1 sand, 2 rock/mesa, 3 water/oasis, 4 forest/scrub, 5 moss/basalt, 6 ford, 7 dunes
 // Desert planet reuses the indices with a different palette; 7 = deep dunes (passable, not buildable)
+// Volcanic: 0 basalt, 1 ash, 2 obsidian ridge, 3 lava, 4 rock spires, 5 sulfur flats, 6 cooled crust bridge, 7 hot ground (burns ground units)
 const PASS = [1, 1, 0, 0, 0, 1, 1, 1];
-let MW = 0, MH = 0, TERR = null, BLOCK = null, VIS = null, EXP = null;
+let MW = 0, MH = 0, TERR = null, BLOCK = null, VIS = null, EXP = null, VOLC = false;
 
 function genMap(seed, size, nPlayers, planet) {
-  const desert = planet === 'desert';
+  const desert = planet === 'desert', volcanic = planet === 'volcanic';
+  VOLC = volcanic;
   MW = MH = size;
   TERR = new Uint8Array(size * size);
   const R = mulberry(seed), s = seed % 997;
@@ -396,6 +399,10 @@ function genMap(seed, size, nPlayers, planet) {
       else if (e > 0.54) t = 1;
       else if (e < 0.31 && m > 0.6) t = 3;
       else if (e < 0.34 && m > 0.56) t = 4;
+    } else if (volcanic) {
+      const e = fbm(x / 14, y / 14, s), m = fbm(x / 8 + 20, y / 8 + 20, s + 41);
+      if (e > 0.675) t = 2; else if (e < 0.3) t = 3; else if (e < 0.33) t = 7;
+      else if (m > 0.665) t = 4; else if (m < 0.36) t = 1; else if (m > 0.62) t = 5;
     } else {
       const e = fbm(x / 15, y / 15, s), m = fbm(x / 10 + 50, y / 10 + 50, s + 99);
       if (e > 0.655) t = 2; else if (e < 0.335) t = 3; else if (e < 0.365) t = 1;
@@ -407,7 +414,7 @@ function genMap(seed, size, nPlayers, planet) {
   const setT = (x, y, t) => { x |= 0; y |= 0; if (x >= 2 && y >= 2 && x < size - 2 && y < size - 2) TERR[y * size + x] = t; };
   const getT = (x, y) => TERR[(y | 0) * size + (x | 0)];
   // Rivers (with fords so ground units can cross)
-  const nr = desert ? 0 : size >= 128 ? 2 : 1;
+  const nr = desert ? 0 : (size >= 128 ? 2 : 1) + (volcanic ? 1 : 0);
   for (let r = 0; r < nr; r++) {
     const vertical = R() < 0.5;
     let x = vertical ? size * (0.25 + R() * 0.5) : 2, y = vertical ? 2 : size * (0.25 + R() * 0.5);
@@ -418,6 +425,8 @@ function genMap(seed, size, nPlayers, planet) {
       const ford = step >= fordAt && step < fordAt + 6;
       if (step >= fordAt + 6) fordAt = step + 14 + R() * 14 | 0;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) setT(x + dx, y + dy, ford ? 6 : 3);
+      // lava rivers radiate heat: a fringe of hot ground on both banks
+      if (volcanic && !ford) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.abs(dx) === 2 || Math.abs(dy) === 2) { const t = getT(x + dx, y + dy); if (t !== 3 && t !== 6 && t !== 2) setT(x + dx, y + dy, 7); }
     }
   }
   // Start positions on a ring
@@ -430,7 +439,7 @@ function genMap(seed, size, nPlayers, planet) {
     for (let y = -rad; y <= rad; y++) for (let x = -rad; x <= rad; x++) {
       if (x * x + y * y > rad * rad) continue;
       const t = getT(cx + x, cy + y);
-      if (!PASS[t] || t === 6 || !keepSoft) setT(cx + x, cy + y, (t === 1 || t === 5) && keepSoft ? t : 0);
+      if (!PASS[t] || t === 6 || t === 7 || !keepSoft) setT(cx + x, cy + y, (t === 1 || t === 5) && keepSoft ? t : 0);
     }
   };
   // desert: raise a ragged rock plateau so bases have buildable ground
@@ -443,14 +452,16 @@ function genMap(seed, size, nPlayers, planet) {
       if (t === 7 || t === 1 || (d < rad - 2 && t !== 0)) setT(cx + x, cy + y, d > edge - 1.5 && t === 7 ? 1 : 0);
     }
   };
+  const segs = [];
   const carve = (x0, y0, x1, y1) => {
+    segs.push([x0, y0, x1, y1]);
     const n = Math.ceil(dist(x0, y0, x1, y1) * 2), px = -(y1 - y0), py = x1 - x0, pl = Math.hypot(px, py) || 1;
     for (let i = 0; i <= n; i++) {
       const f = i / n, w = Math.sin(f * Math.PI * 3 + seed) * 4 * Math.sin(f * Math.PI);
       const x = x0 + (x1 - x0) * f + px / pl * w, y = y0 + (y1 - y0) * f + py / pl * w;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const t = getT(x + dx, y + dy);
-        if (t === 3) setT(x + dx, y + dy, 6); else if (t === 2) setT(x + dx, y + dy, 1); else if (t === 4) setT(x + dx, y + dy, 0);
+        if (t === 3) setT(x + dx, y + dy, 6); else if (t === 2) setT(x + dx, y + dy, 1); else if (t === 4 || t === 7) setT(x + dx, y + dy, 0);
       }
     }
   };
@@ -458,6 +469,21 @@ function genMap(seed, size, nPlayers, planet) {
   for (let i = 0; i < starts.length; i++) { const a = starts[i], b = starts[(i + 1) % starts.length]; if (starts.length > 2 && R() < 0.6) carve(a.tx, a.ty, b.tx, b.ty); }
   clear(c | 0, c | 0, 4, true);
   for (const st of starts) plateau(st.tx, st.ty, 12), clear(st.tx, st.ty, 10, true), clear(st.tx, st.ty, 7, false);
+  // volcanoes: obsidian cones with a lava crater, kept off the main lanes and away from bases
+  const volcanoes = [];
+  if (volcanic) {
+    const segD = (x, y, q) => { const dx = q[2] - q[0], dy = q[3] - q[1], l = dx * dx + dy * dy || 1, f = clamp(((x - q[0]) * dx + (y - q[1]) * dy) / l, 0, 1); return dist(x, y, q[0] + dx * f, q[1] + dy * f); };
+    const want = Math.max(2, Math.round(size / 42));
+    for (let tries = 0; tries < 1500 && volcanoes.length < want; tries++) {
+      const x = 10 + R() * (size - 20) | 0, y = 10 + R() * (size - 20) | 0;
+      if (starts.some(st => dist(st.tx, st.ty, x, y) < 26) || dist(x, y, c, c) < 12 || volcanoes.some(v => dist(v.tx, v.ty, x, y) < 22) || segs.some(q => segD(x, y, q) < 8)) continue;
+      for (let yy = -7; yy <= 7; yy++) for (let xx = -7; xx <= 7; xx++) {
+        const d = Math.hypot(xx, yy) + (vnoise((x + xx) / 2, (y + yy) / 2, s + 9) - 0.5) * 1.6;
+        if (d < 1.8) setT(x + xx, y + yy, 3); else if (d < 4.6) setT(x + xx, y + yy, 2); else if (d < 6.6 && PASS[getT(x + xx, y + yy)]) setT(x + xx, y + yy, 7);
+      }
+      volcanoes.push({tx: x, ty: y});
+    }
+  }
 
   const res = [], clusters = [];
   const placeRes = (x, y, kind, amt) => {
@@ -478,6 +504,7 @@ function genMap(seed, size, nPlayers, planet) {
   for (let tries = 0; tries < 600 && clusters.length < want; tries++) {
     const x = 9 + R() * (size - 18) | 0, y = 9 + R() * (size - 18) | 0;
     if (starts.some(st => dist(st.tx, st.ty, x, y) < 20)) continue;
+    if (volcanoes.some(v => dist(v.tx, v.ty, x, y) < 17)) continue;
     if (clusters.some(cl => dist(cl.tx, cl.ty, x, y) < 15)) continue;
     plateau(x, y, 6); clear(x, y, 5, true);
     const rich = dist(x, y, c, c) < size * 0.18, a0c = R() * TAU, n = rich ? 8 : 6;
@@ -491,7 +518,7 @@ function genMap(seed, size, nPlayers, planet) {
   for (let tries = 0; tries < 400 && ruins.length < Math.round(size / 11); tries++) {
     const x = 6 + R() * (size - 12) | 0, y = 6 + R() * (size - 12) | 0;
     if (starts.some(st => dist(st.tx, st.ty, x, y) < 16) || ruins.some(r => dist(r.tx, r.ty, x, y) < 10)) continue;
-    if (res.some(r => dist(r.tx, r.ty, x, y) < 4)) continue;
+    if (res.some(r => dist(r.tx, r.ty, x, y) < 4) || volcanoes.some(v => dist(v.tx, v.ty, x, y) < 9)) continue;
     clear(x, y, 2, false);
     ruins.push({tx: x, ty: y, looted: 0, v: R() * 1000 | 0});
   }
@@ -505,7 +532,7 @@ function genMap(seed, size, nPlayers, planet) {
       dragons.push({tx: x, ty: y});
     }
   }
-  return {starts, res, clusters, ruins, dragons};
+  return {starts, res, clusters, ruins, dragons, volcanoes};
 }
 
 /* ============================== STATE / ENTITIES ============================== */
@@ -582,7 +609,7 @@ function astar(sx, sy, goal, hx, hy, maxIt) {
       if (!passable(nx, ny)) continue;
       if (d >= 4 && (!passable(cx + D[0], cy) || !passable(cx, cy + D[1]))) continue;
       const ni = ny * W + nx; if (AS.closed[ni] === gen) continue;
-      const ng = AS.g[cur] + D[2] * (TERR[ni] === 7 ? 1.6 : 1); // prefer rock over dragon dunes
+      const ng = AS.g[cur] + D[2] * (TERR[ni] === 7 ? (VOLC ? 3 : 1.6) : 1); // prefer rock over dragon dunes / hot ground
       if (AS.open[ni] !== gen || ng < AS.g[ni]) { AS.open[ni] = gen; AS.g[ni] = ng; AS.from[ni] = cur; hpush(ni, ng + h(nx, ny) * 1.05); }
     }
   }
@@ -879,6 +906,7 @@ function update(dt) {
   updateProjectiles(dt);
   updateStrikes(dt);
   updateFx(dt);
+  if (G.volc.length) updateVolcanoes(dt);
   G.fogT -= dt; if (G.fogT <= 0) { G.fogT = 0.2; updateFog(); }
   G.slowT -= dt;
   if (G.slowT <= 0) {
@@ -931,6 +959,15 @@ function engage(u, tgt, st, dt) {
 }
 function updateUnit(u, dt) {
   if (u.race === 'wild') { updateDragon(u, dt); return; }
+  if (VOLC && !u.fly) {
+    const ti = tileOf(u.y) * MW + tileOf(u.x);
+    if (TERR[ti] === 7) {
+      u.hp -= 2.5 * dt; u.hitT = G.time;
+      if (Math.random() < dt * 4 && inView(u.x, u.y)) spark(u.x + rnd(-6, 6), u.y + rnd(-4, 4), '#ff8a2a', 2);
+      if (u.hp <= 0) { damage(u, 1, null); return; }
+      if (u.owner === 0 && G.time - (G.burnT || -99) > 20) { G.burnT = G.time; toast('Your units are burning on hot ground!', 'bad'); }
+    }
+  }
   const st = US(u), o = u.o, R = RACES[u.race];
   if (u.buffT > 0) u.buffT -= dt;
   u.cd -= dt * (u.buffT > 0 && u.buffK === 'od' ? 1.7 : 1);
@@ -1608,6 +1645,85 @@ function explode(x, y, size, big, race) {
   if (big) for (let i = 0; i < 10; i++) { const a = Math.random() * TAU, sp = rnd(60, 160); G.parts.push({x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rnd(0.5, 1), max: 1, s: 2.5, c: '#3a3a3a', drag: 2, deb: 1}); }
   G.rings.push({x, y, r: 0, max: size * 1.6, c: race === 'alien' ? '#b6ff5a' : race === 'sand' ? '#e8c48a' : '#ffe0a0', t: 0.35});
 }
+/* ---- volcanoes ---- */
+function mkVolcanoes(map) { return (map.volcanoes || []).map((v, i) => ({x: (v.tx + .5) * T, y: (v.ty + .5) * T, t: 140 + i * 35 + Math.random() * 40, act: 0})); }
+function updateVolcanoes(dt) {
+  for (const v of G.volc) {
+    v.t -= dt; v.act = Math.max(0, v.act - dt);
+    if (inView(v.x, v.y, 300) && Math.random() < dt * (v.act ? 14 : 2)) smoke(v.x + rnd(-14, 14), v.y - 10, v.act ? 16 : 10);
+    if (v.t > 0) continue;
+    v.t = rnd(75, 115); v.act = 5;
+    const n = 7 + (Math.random() * 5 | 0);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, d = rnd(5, 14) * T;
+      G.bombs.push({sx: v.x, sy: v.y, x: v.x + Math.cos(a) * d, y: v.y + Math.sin(a) * d, t: 3 + i * 0.35 + Math.random() * 0.6, max: 0});
+    }
+    for (const b of G.bombs) if (!b.max) b.max = b.t;
+    const near = G.ents.some(e => !e.dead && e.owner === 0 && e.k !== 'r' && dist(e.x, e.y, v.x, v.y) < 18 * T);
+    if (near || VIS[tileOf(v.y) * MW + tileOf(v.x)]) { toast('Volcano erupting! Move out of the red circles!', 'bad'); if (near) sfx('alert'); G.pings.push({x: v.x, y: v.y, t: G.time}); }
+    if (inView(v.x, v.y, 200)) shake(4);
+  }
+  for (const b of G.bombs) {
+    b.t -= dt;
+    if (b.t > 0) continue;
+    b.dead = 1;
+    if (inView(b.x, b.y, 80)) { explode(b.x, b.y, 30, true); shake(2); sfx('boom', b.x, b.y); }
+    G.decals.push({x: b.x, y: b.y, r: 30, t: G.time});
+    for (const e of G.ents) {
+      if (e.dead || e.k === 'r' || e.sub || Math.abs(e.x - b.x) > 110 || Math.abs(e.y - b.y) > 110) continue;
+      if (edgeDist(b.x, b.y, e) <= 46) damage(e, e.k === 'b' ? 110 : 70, null);
+    }
+  }
+  if (G.bombs.some(b => b.dead)) G.bombs = G.bombs.filter(b => !b.dead);
+}
+function drawVolcanoes(c, tm) {
+  for (const v of G.volc) {
+    if (!inView(v.x, v.y, 220) || !EXP[tileOf(v.y) * MW + tileOf(v.x)]) continue;
+    // cone: dark base, ridged slopes rising to a glowing crater
+    const R0 = 182, cg = c.createRadialGradient(v.x - 20, v.y - 26, 30, v.x, v.y, R0);
+    cg.addColorStop(0, '#6a4232'); cg.addColorStop(0.35, '#3e2a24'); cg.addColorStop(0.78, '#211a1c'); cg.addColorStop(0.93, 'rgba(24,19,21,.9)'); cg.addColorStop(1, 'rgba(20,16,18,0)');
+    c.fillStyle = cg; c.beginPath();
+    for (let i = 0; i <= 28; i++) { const a = i / 28 * TAU, rr = R0 * (0.86 + 0.14 * Math.sin(a * 5 + v.x) * Math.cos(a * 3 + v.y)); c.lineTo(v.x + Math.cos(a) * rr, v.y + Math.sin(a) * rr * 0.92); }
+    c.fill();
+    c.lineWidth = 2;
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16 * TAU + Math.sin(i * 7.3) * 0.15, r1 = 44, r2 = R0 * (0.7 + 0.15 * Math.sin(i * 3.1));
+      c.strokeStyle = i % 2 ? 'rgba(0,0,0,.35)' : 'rgba(140,100,80,.22)';
+      c.beginPath(); c.moveTo(v.x + Math.cos(a) * r1, v.y + Math.sin(a) * r1); c.quadraticCurveTo(v.x + Math.cos(a + 0.12) * (r1 + r2) / 2, v.y + Math.sin(a + 0.12) * (r1 + r2) / 2, v.x + Math.cos(a) * r2, v.y + Math.sin(a) * r2); c.stroke();
+    }
+    // lava streaks running down the slope
+    for (let i = 0; i < 3; i++) {
+      const a = (v.x * 0.013 + i * 2.1) % TAU;
+      c.strokeStyle = 'rgba(255,100,20,' + (0.45 + Math.sin(tm * 2 + i) * 0.15 + (v.act ? 0.3 : 0)) + ')'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(v.x + Math.cos(a) * 40, v.y + Math.sin(a) * 36); c.quadraticCurveTo(v.x + Math.cos(a + 0.2) * 70, v.y + Math.sin(a + 0.2) * 64, v.x + Math.cos(a - 0.05) * 105, v.y + Math.sin(a - 0.05) * 96); c.stroke();
+    }
+    ell(c, v.x, v.y, 46, 40, '#1a1012');
+    const lg = c.createRadialGradient(v.x, v.y, 2, v.x, v.y, 38);
+    lg.addColorStop(0, '#fff0a0'); lg.addColorStop(0.35, '#ffa030'); lg.addColorStop(0.8, '#d83a0c'); lg.addColorStop(1, '#6a1606');
+    ell(c, v.x, v.y, 37, 31, lg);
+    const pulse = 0.55 + Math.sin(tm * 2.2 + v.x) * 0.15 + (v.act ? 0.35 : 0);
+    const g = c.createRadialGradient(v.x, v.y, 4, v.x, v.y, 60);
+    g.addColorStop(0, 'rgba(255,200,80,' + pulse + ')'); g.addColorStop(0.4, 'rgba(255,90,20,' + pulse * 0.5 + ')'); g.addColorStop(1, 'rgba(255,60,0,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(v.x, v.y, 60, 0, TAU); c.fill();
+  }
+  for (const b of G.bombs) {
+    if (!inView(b.x, b.y, 60)) continue;
+    const f = 1 - b.t / b.max, blink = 0.5 + Math.sin(tm * 14) * 0.3;
+    c.strokeStyle = 'rgba(255,60,40,' + (0.5 + blink * 0.5) + ')'; c.lineWidth = 2.5;
+    c.beginPath(); c.arc(b.x, b.y, 46, 0, TAU); c.stroke();
+    c.fillStyle = 'rgba(255,40,20,' + (0.12 + f * 0.2) + ')'; c.beginPath(); c.arc(b.x, b.y, 46 * Math.min(1, f + 0.15), 0, TAU); c.fill();
+  }
+}
+function drawBombs(c) {
+  // the lava bomb arcs out of the crater and lands on its circle
+  for (const b of G.bombs) {
+    const f = 1 - b.t / b.max;
+    if (f < 0.45) continue;
+    const k = (f - 0.45) / 0.55, x = b.sx + (b.x - b.sx) * k, y = b.sy + (b.y - b.sy) * k - Math.sin(k * Math.PI) * 160;
+    if (!inView(x, y, 40)) continue;
+    circ(c, x, y, 11, 'rgba(255,120,30,.35)'); circ(c, x, y, 6, '#ffb040'); circ(c, x - 1.5, y - 1.5, 3, '#fff0b0');
+  }
+}
 function floatText(x, y, s, c) { G.texts.push({x, y, s, c, t: 1.2}); }
 function shake(a) { G.shake = Math.min(10, (G.shake || 0) + a); }
 function updateFx(dt) {
@@ -1978,6 +2094,7 @@ function chunk(cx, cy) {
   const c = cv.getContext('2d'); c.translate(-cx * CHP, -cy * CHP);
   const x0 = cx * CH - 1, y0 = cy * CH - 1, x1 = cx * CH + CH, y1 = cy * CH + CH;
   const tt = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? 2 : TERR[y * MW + x];
+  if (G.set.planet === 'volcanic') { volcanicChunk(c, x0, y0, x1, y1, tt, cx, cy); drawRuins(c, x0, y0, x1, y1); CHUNKS.set(key, cv); if (CHUNKS.size > 90) CHUNKS.delete(CHUNKS.keys().next().value); return cv; }
   if (G.set.planet === 'desert') { desertChunk(c, x0, y0, x1, y1, tt, cx, cy); drawRuins(c, x0, y0, x1, y1); CHUNKS.set(key, cv); if (CHUNKS.size > 90) CHUNKS.delete(CHUNKS.keys().next().value); return cv; }
   c.fillStyle = TCOL[0]; c.fillRect(cx * CHP, cy * CHP, CHP, CHP);
   // grass detail
@@ -2074,6 +2191,58 @@ function desertChunk(c, x0, y0, x1, y1, tt, cx, cy) {
     for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(px + i * 6 - 12, py, 7, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
   }
 }
+function volcanicChunk(c, x0, y0, x1, y1, tt, cx, cy) {
+  c.fillStyle = '#2e2a2b'; c.fillRect(cx * CHP, cy * CHP, CHP, CHP);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const h = hash2(x, y, 3);
+    c.fillStyle = h < 0.5 ? 'rgba(90,80,80,.2)' : 'rgba(10,8,8,.25)';
+    c.beginPath(); c.arc((x + hash2(x, y, 4)) * T, (y + hash2(x, y, 5)) * T, 5 + h * 9, 0, TAU); c.fill();
+  }
+  // ash drifts and sulfur flats
+  blobs(c, x0, y0, x1, y1, tt, 1, '#4d4846', 22); blobs(c, x0, y0, x1, y1, tt, 1, '#5a5552', 15);
+  blobs(c, x0, y0, x1, y1, tt, 5, '#6a6030', 21); blobs(c, x0, y0, x1, y1, tt, 5, '#8a7a34', 13);
+  // hot ground: dark crust with glowing cracks
+  blobs(c, x0, y0, x1, y1, tt, 7, '#3a1c14', 22); blobs(c, x0, y0, x1, y1, tt, 7, '#4a2216', 15);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const t = tt(x, y), px = (x + .5) * T, py = (y + .5) * T, h = hash2(x, y, 33);
+    if (t === 7) {
+      c.strokeStyle = 'rgba(255,110,30,.75)'; c.lineWidth = 1.6; c.beginPath();
+      c.moveTo(px - 13, py - 4 + h * 8); c.lineTo(px - 3, py + 1 - h * 6); c.lineTo(px + 4, py - 2 + h * 4); c.lineTo(px + 13, py + 3 - h * 6); c.stroke();
+      if (h > 0.6) circ(c, px + (h - .8) * 30, py + 6, 2, '#ffb040');
+    }
+    if (t === 0 && h < 0.3) { c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(px - 9, py - 4); c.lineTo(px + h * 10, py + 3); c.lineTo(px + 9, py - 2); c.stroke(); }
+    if (t === 5 && h < 0.25) circ(c, px, py, 2.2, '#e8d850');
+    if (t === 1 && h > 0.85) circ(c, px, py, 1.6, '#8a8480');
+  }
+  // lava rivers and crust bridges
+  blobs(c, x0, y0, x1, y1, tt, 6, '#3c3532', 22); blobs(c, x0, y0, x1, y1, tt, 6, '#4f4642', 15);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (tt(x, y) === 6 && hash2(x, y, 23) < 0.5) line(c, (x + .2) * T, (y + .5) * T, (x + .8) * T, (y + .45) * T, 'rgba(255,90,20,.5)', 1.2);
+  // lava: dark cooled rim, then hotter layers only where the tile is deeper inside the flow (no polka dots)
+  const lavaDepth = (x, y) => { if (tt(x, y) !== 3) return 0; let d = 1; if (tt(x - 1, y) === 3 && tt(x + 1, y) === 3 && tt(x, y - 1) === 3 && tt(x, y + 1) === 3) d = 2; if (d === 2 && tt(x - 1, y - 1) === 3 && tt(x + 1, y + 1) === 3 && tt(x + 1, y - 1) === 3 && tt(x - 1, y + 1) === 3) d = 3; return d; };
+  blobs(c, x0, y0, x1, y1, tt, 3, '#5a1606', 24);
+  blobs(c, x0, y0, x1, y1, tt, 3, '#b8320c', 20);
+  blobs(c, x0, y0, x1, y1, (x, y) => lavaDepth(x, y) >= 2 ? 3 : -1, 3, '#f0621a', 24);
+  blobs(c, x0, y0, x1, y1, (x, y) => lavaDepth(x, y) >= 3 ? 3 : -1, 3, '#ffa23a', 22);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (tt(x, y) === 3) {
+    const px = (x + .5) * T, py = (y + .5) * T, h = hash2(x, y, 21);
+    if (h < 0.35) { c.strokeStyle = 'rgba(70,15,5,.45)'; c.lineWidth = 2; c.beginPath(); c.moveTo(px - 12, py + (h - .2) * 20); c.quadraticCurveTo(px, py - 6, px + 12, py + (h - .1) * 16); c.stroke(); }
+    else if (h > 0.85) circ(c, px + (h - .9) * 80, py, 2.5, 'rgba(255,240,180,.8)');
+  }
+  // obsidian ridges
+  blobs(c, x0, y0, x1, y1, tt, 2, 'rgba(0,0,0,.45)', 21, {x: 4, y: 6});
+  blobs(c, x0, y0, x1, y1, tt, 2, '#141218', 23); blobs(c, x0, y0, x1, y1, tt, 2, '#1f1c24', 19, {x: -2, y: -2});
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (tt(x, y) === 2 && hash2(x, y, 31) < 0.25) { const px = (x + .5) * T, py = (y + .5) * T; line(c, px - 6, py - 6, px + 2, py + 2, 'rgba(160,150,200,.35)', 1.5); }
+  // rock spires
+  blobs(c, x0, y0, x1, y1, tt, 4, '#1e1a1a', 20);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (tt(x, y) !== 4) continue;
+    for (let k = 0; k < 2; k++) {
+      const px = (x + .2 + hash2(x, y, 40 + k) * .6) * T, py = (y + .3 + hash2(x, y, 50 + k) * .6) * T, r = 6 + hash2(x, y, 60 + k) * 5;
+      poly(c, [px - r + 3, py + 4, px + 3, py - r * 1.8 + 4, px + r + 3, py + 4], 'rgba(0,0,0,.4)');
+      poly(c, [px - r, py, px, py - r * 1.8, px + r, py], '#4a403c'); poly(c, [px - r * .2, py, px, py - r * 1.8, px + r, py], '#2c2624');
+    }
+  }
+}
 function drawRuins(c, x0, y0, x1, y1) {
   for (const r of G.ruins) {
     if (r.tx < x0 - 2 || r.tx > x1 + 2 || r.ty < y0 - 2 || r.ty > y1 + 2) continue;
@@ -2108,6 +2277,7 @@ function render() {
   // water shimmer
   // decals
   for (const d of G.decals) { if (!inView(d.x, d.y, d.r)) continue; const a = Math.max(0, 1 - (G.time - d.t) / 90); if (a <= 0) continue; c.globalAlpha = a * 0.55; ell(c, d.x, d.y, d.r, d.r * 0.75, '#120c08'); c.globalAlpha = 1; }
+  if (G.volc.length) drawVolcanoes(c, tm);
   // resources
   for (const e of G.ents) if (e.k === 'r' && !e.dead && inView(e.x, e.y) && EXP[e.ty * MW + e.tx]) drawRes(c, e, tm);
   const selSet = new Set(G.sel);
@@ -2160,6 +2330,7 @@ function render() {
   for (const b of G.beams) { c.globalAlpha = clamp(b.t / 0.12, 0, 1); line(c, b.x1, b.y1, b.x2, b.y2, b.c, b.w + 2); line(c, b.x1, b.y1, b.x2, b.y2, '#fff', 1); }
   c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   air.forEach(drawU);
+  if (G.bombs.length) drawBombs(c);
   // particles
   for (const p of G.parts) {
     if (!inView(p.x, p.y)) continue;
@@ -2216,7 +2387,9 @@ let MMB = null, MMS = 0;
 function minimapBase() {
   MMB = document.createElement('canvas'); MMB.width = MW; MMB.height = MH;
   const c = MMB.getContext('2d'), img = c.createImageData(MW, MH);
-  const cols = G.set.planet === 'desert'
+  const cols = G.set.planet === 'volcanic'
+    ? [[46, 42, 43], [77, 72, 70], [26, 24, 32], [220, 80, 20], [40, 34, 32], [120, 108, 48], [80, 70, 66], [100, 40, 22]]
+    : G.set.planet === 'desert'
     ? [[125, 106, 85], [180, 138, 85], [168, 113, 74], [31, 106, 122], [90, 90, 48], [74, 64, 56], [90, 160, 160], [200, 150, 79]]
     : [[42, 84, 70], [154, 123, 76], [100, 92, 84], [27, 74, 114], [24, 60, 48], [74, 52, 98], [58, 120, 150], [200, 150, 79]];
   for (let i = 0; i < MW * MH; i++) { const k = cols[TERR[i]], v = (hash2(i % MW, i / MW | 0, 9) - .5) * 14; img.data[i * 4] = k[0] + v; img.data[i * 4 + 1] = k[1] + v; img.data[i * 4 + 2] = k[2] + v; img.data[i * 4 + 3] = 255; }
@@ -2724,9 +2897,10 @@ function hasSave() { try { return !!localStorage.getItem('sw_save'); } catch (e)
 function loadGame() {
   let data; try { data = JSON.parse(localStorage.getItem('sw_save')); } catch (e) { data = null; }
   if (!data || data.v !== 1) { toast('No saved game found', 'bad'); return false; }
-  genMap(data.seed, MAPS[data.set.map], data.set.enemies + 1, data.set.planet);
+  const lmap = genMap(data.seed, MAPS[data.set.map], data.set.enemies + 1, data.set.planet);
   EXP = null;
   initState(data.set, data.seed);
+  G.volc = mkVolcanoes(lmap);
   G.time = data.time; G.dragonMax = data.dragonMax || 0; G.dragonNext = data.dragonNext || 0; G.ruins = data.ruins; G.clusters = data.clusters; G.obj = data.obj; G.stats = data.stats; G.found = data.found || {};
   G.players = data.players;
   decodeExp(data.exp);
@@ -2795,7 +2969,7 @@ function sfx(n, x, y) {
 /* ============================== GAME SETUP ============================== */
 function initState(set, seed) {
   G = {set: Object.assign({}, set), seed, time: 0, nextId: 1, ents: [], byId: new Map(), players: [], sel: [], mode: null, place: null, page: null,
-    proj: [], beams: [], parts: [], rings: [], texts: [], decals: [], marks: [], strikes: [], pings: [], resLoad: {}, found: {},
+    proj: [], beams: [], volc: [], bombs: [], parts: [], rings: [], texts: [], decals: [], marks: [], strikes: [], pings: [], resLoad: {}, found: {},
     dragonMax: 0, dragonNext: 0, stats: {mined: 0, trained: 0, built: 0, kills: 0, lost: 0, razed: 0, blost: 0}, obj: 0, fogT: 0, slowT: 0, autoT: 90, alertT: -99, dirty: false, paused: false, over: false, ruins: [], clusters: []};
 }
 function newGame(set) {
@@ -2806,7 +2980,7 @@ function newGame(set) {
   const map = genMap(seed, MAPS[set.map], n, set.planet);
   EXP = null;
   initState(set, seed);
-  G.ruins = map.ruins; G.clusters = map.clusters;
+  G.ruins = map.ruins; G.clusters = map.clusters; G.volc = mkVolcanoes(map);
   rebuildBlock(); astarInit(); gridInit(); fogInit(); minimapBase(); CHUNKS.clear();
   const races = ['human', 'alien', 'robot'];
   for (let i = 0; i < n; i++) {
@@ -2830,7 +3004,7 @@ function newGame(set) {
     if (i === 0) { cam.x = hq.x; cam.y = hq.y; cam.z = 1; }
   });
   startPlaying();
-  toast(set.planet === 'desert' ? 'Commander, we have landed on a desert world. Stay off the open dunes: sand dragons hunt there!' : 'Commander, we have landed. Build your base and prepare for war!', 'good');
+  toast(set.planet === 'desert' ? 'Commander, we have landed on a desert world. Stay off the open dunes: sand dragons hunt there!' : set.planet === 'volcanic' ? 'Commander, we have landed on a volcanic world. Avoid glowing ground and watch for eruptions!' : 'Commander, we have landed. Build your base and prepare for war!', 'good');
 }
 function startPlaying() {
   $('menu').classList.add('hidden'); $('over').classList.add('hidden'); $('pause').classList.add('hidden');
