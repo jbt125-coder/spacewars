@@ -684,6 +684,22 @@ function orderUnits(units, type, x, y, ent) {
     u.o = {t: 'move', x: gx, y: gy}; setPath(u, gx, gy);
   });
 }
+// send a worker to the best resource near one of its owner's drop-off buildings (minerals first)
+function autoMine(u) {
+  if (u.carry && nearestDepot(u)) { u.o = {t: 'mine', rid: 0, kind: u.ck, ph: 'back', tm: 0, tries: 0}; u.path = null; return true; }
+  const depots = G.ents.filter(e => e.k === 'b' && !e.dead && e.owner === u.owner && e.built && BS(e).depot);
+  if (!depots.length) return false;
+  for (const kind of ['min', 'cry']) {
+    let best = null, bd = 1e9;
+    for (const r of G.ents) {
+      if (r.k !== 'r' || r.dead || r.kind !== kind || !depots.some(d => dist(d.x, d.y, r.x, r.y) < 14 * T)) continue;
+      const d = dist(u.x, u.y, r.x, r.y) + (G.resLoad[r.id] || 0) * 60;
+      if (d < bd) { bd = d; best = r; }
+    }
+    if (best) { orderUnits([u], 'mine', best.x, best.y, best); return true; }
+  }
+  return false;
+}
 function nearestDepot(u) {
   let best = null, bd = 1e9;
   for (const e of G.ents) if (e.k === 'b' && !e.dead && e.owner === u.owner && e.built && BS(e).depot) { const d = dist(u.x, u.y, e.x, e.y); if (d < bd) { bd = d; best = e; } }
@@ -879,6 +895,8 @@ function updateUnit(u, dt) {
         u.scanT = 0.5;
         if (!st.worker) { const t = findTarget(u, st.sight * T, st); if (t) u.o = {t: 'attack', id: t.id, auto: 1, hx: u.x, hy: u.y}; }
       }
+      // engineers never stay idle: after 5 seconds they go back to harvesting
+      if (st.worker) { u.idleT = (u.idleT || 0) + dt; if (u.idleT >= 5) { u.idleT = 0; autoMine(u); } }
       u.aim = angLerp(u.aim, u.ang, dt * 3);
       break;
     }
