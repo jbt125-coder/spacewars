@@ -192,7 +192,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="ovbox help">
     <div class="big" style="font-size:24px">FIELD MANUAL</div>
     <p><b>Camera:</b> drag with one finger to scroll, pinch to zoom, or tap the minimap to jump. Use <b>+ / −</b> to zoom and <b>⌂</b> to return to base.</p>
-    <p><b>Select:</b> tap a unit or building. Double-tap a unit to select all of that type on screen. Turn on <b>⬚</b> to drag a box around several units (two fingers still scroll).</p>
+    <p><b>Select:</b> tap a unit or building. Double-tap any of your units (or empty ground) to select all your troops on screen, mixed types together. Turn on <b>⬚</b> to drag a box around several units (two fingers still scroll).</p>
     <p><b>Command:</b> with units selected, tap the ground to move, tap an enemy to attack, or tap minerals/crystals with workers to harvest. Use <b>Attack</b> to attack-move and <b>Patrol</b> to guard a route.</p>
     <p><b>Economy:</b> workers carry minerals and energy crystals back to your main base or a depot. Power buildings raise your population cap and generate energy. Resource fields run out, so expand.</p>
     <p><b>Build:</b> tap <b>Build</b>, choose a structure, tap the map to position it, then <b>Confirm</b>. A worker walks over and builds it. Buildings must be inside your territory (near your buildings); depots and new bases can go anywhere you've explored.</p>
@@ -2375,7 +2375,7 @@ function act(a) {
 }
 
 /* ============================== INPUT ============================== */
-const INP = {pts: new Map(), mode: null, box: null, boxOn: false, lastTap: {t: 0, id: 0}};
+const INP = {pts: new Map(), mode: null, box: null, boxOn: false, lastTap: {t: 0, x: 0, y: 0, own: 0}};
 const cvEl = $('cv');
 function screenToWorld(sx, sy) { return [cam.x + (sx - CW / 2) / cam.z, cam.y + (sy - CHh / 2) / cam.z]; }
 function localXY(e) { const r = cvEl.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
@@ -2461,18 +2461,18 @@ function tap(wx, wy) {
     G.marks.push({x: wx, y: wy, t: 0.7, c: m === 'move' ? '#5dff8a' : m === 'patrol' ? '#39e6ff' : '#ff5050'}); sfx('ack');
     return;
   }
-  const h = pick(wx, wy);
+  const h = pick(wx, wy), now = performance.now();
+  const dbl = now - INP.lastTap.t < 380 && dist(wx, wy, INP.lastTap.x, INP.lastTap.y) < 45 / cam.z;
   if (h && h.owner === 0 && h.k !== 'r') {
     if (h.k === 'b' && !h.built && us.some(u => US(u).worker)) { orderUnits(us.filter(u => US(u).worker), 'build', h.x, h.y, h); G.marks.push({x: h.x, y: h.y, t: 0.7, c: '#5dff8a'}); sfx('ack'); return; }
     if (h.k === 'b' && h.built && BS(h).depot && us.length && us.every(u => US(u).worker && u.carry)) { us.forEach(u => { u.o = {t: 'mine', rid: 0, kind: u.ck, ph: 'back', tm: 0, tries: 0}; u.path = null; }); sfx('ack'); return; }
-    const now = performance.now();
-    if (h.k === 'u' && INP.lastTap.id === h.id && now - INP.lastTap.t < 380) {
-      const same = G.ents.filter(e => e.k === 'u' && !e.dead && e.owner === 0 && e.type === h.type && inView(e.x, e.y, 0));
-      setSel(same.map(e => e.id));
-    } else setSel([h.id]);
-    INP.lastTap = {t: now, id: h.id}; sfx('sel');
+    if (h.k === 'u' && dbl) selectAllInView();
+    else { setSel([h.id]); sfx('sel'); }
+    INP.lastTap = {t: now, x: wx, y: wy, own: 1};
     return;
   }
+  // second tap of a double-tap whose first tap selected a unit: select everyone instead of moving
+  if (us.length && dbl && INP.lastTap.own && !(h && h.owner !== 0)) { selectAllInView(); INP.lastTap = {t: 0}; return; }
   if (us.length) {
     if (h && h.k === 'r') {
       const ws = us.filter(u => US(u).worker), others = us.filter(u => !US(u).worker);
@@ -2485,7 +2485,16 @@ function tap(wx, wy) {
     return;
   }
   if (h) { setSel([h.id]); return; }
+  if (dbl) { selectAllInView(); INP.lastTap = {t: 0}; return; }
+  INP.lastTap = {t: now, x: wx, y: wy, own: 0};
   if (G.sel.length) setSel([]);
+}
+// Double-tap: every friendly unit on screen (combat troops; workers only if no troops are in view)
+function selectAllInView() {
+  let us = G.ents.filter(e => e.k === 'u' && !e.dead && e.owner === 0 && inView(e.x, e.y, 0));
+  const mil = us.filter(u => !US(u).worker); if (mil.length) us = mil;
+  setSel(us.map(u => u.id));
+  if (us.length) { sfx('sel'); toast(us.length + (mil.length ? ' troops' : ' workers') + ' selected'); }
 }
 function boxSelect(b) {
   const [x0, y0] = screenToWorld(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1)), [x1, y1] = screenToWorld(Math.max(b.x0, b.x1), Math.max(b.y0, b.y1));
