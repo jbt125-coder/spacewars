@@ -159,6 +159,9 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="lbl">Choose your civilization</div>
     <div class="races" id="raceCards"></div>
     <div class="rdesc" id="raceDesc"></div>
+    <div class="lbl">Planet</div>
+    <div class="seg" data-k="planet"><button data-v="verdant">Verdant World</button><button data-v="desert">Desert World</button></div>
+    <div class="rdesc" id="planetDesc" style="min-height:0"></div>
     <div class="lbl">Map size</div>
     <div class="seg" data-k="map"><button data-v="large">Large</button><button data-v="huge">Huge</button><button data-v="massive">Massive</button></div>
     <div class="lbl">Enemy clans</div>
@@ -193,6 +196,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <p><b>Command:</b> with units selected, tap the ground to move, tap an enemy to attack, or tap minerals/crystals with workers to harvest. Use <b>Attack</b> to attack-move and <b>Patrol</b> to guard a route.</p>
     <p><b>Economy:</b> workers carry minerals and energy crystals back to your main base or a depot. Power buildings raise your population cap and generate energy. Resource fields run out, so expand.</p>
     <p><b>Build:</b> tap <b>Build</b>, choose a structure, tap the map to position it, then <b>Confirm</b>. A worker walks over and builds it. Buildings must be inside your territory (near your buildings); depots and new bases can go anywhere you've explored.</p>
+    <p><b>Desert World:</b> build on rock plateaus; open dunes can't hold structures. <b>Sand dragons</b> burrow under the dunes and hunt ground units on the sand. Watch for the red warning ring and run! Flyers and units on rock are safe. A surfaced dragon can be killed for a big mineral bounty.</p>
     <p><b>Win:</b> destroy every rival command center. <b>Lose:</b> if all of your command centers fall.</p>
     <button class="mbtn" id="hClose">Got it</button>
   </div>
@@ -221,7 +225,11 @@ const T = 32;                       // tile size in world pixels
 const MAPS = {large: 96, huge: 128, massive: 160};
 const SPEEDS = {slow: 0.7, normal: 1, fast: 1.5};
 const SPEED_LABEL = {slow: '0.7×', normal: '1×', fast: '1.5×'};
-const TEAM = ['#36e2ff', '#ff4040', '#ffd23a', '#ff52d9', '#ff8f1f', '#8dff4f'];
+const TEAM = ['#36e2ff', '#ff4040', '#ffd23a', '#ff52d9', '#ff8f1f', '#8dff4f', '#ffb347'];
+const PLANETS = {
+  verdant: {name: 'Verdant World', desc: 'Alien grasslands, forests, rivers and lakes.'},
+  desert: {name: 'Desert World', desc: 'Rock plateaus in a sea of dunes. <b>Sand dragons</b> hunt any ground unit on open sand. Stay on rock, fly, or cross fast.'}
+};
 const CLAN = ['Your Empire', 'Crimson Clan', 'Golden Horde', 'Violet Syndicate', 'Ember Dominion', 'Verdant Pact'];
 const MINE_AMT = {min: 8, cry: 5}, MINE_TIME = {min: 1.9, cry: 2.4};
 
@@ -296,9 +304,16 @@ const RACES = {
     }
   }
 };
+// Neutral desert creatures (not playable)
+RACES.wild = {
+  name: 'Sand Dragon', short: 'Wild', wild: 1,
+  col: {a: '#b08a5a', b: '#6e5032', m: '#d8b07a', m2: '#4a3220', l: '#ff8a2a'},
+  units: {dragon: {name: 'Sand Dragon', hp: 2600, armor: 3, dmg: 45, range: 40, cd: 1.3, speed: 75, sight: 8, cost: [0, 0], time: 1, sup: 0, r: 22, proj: 'melee', desc: 'Colossal burrowing predator. Hunts ground units on open dunes.'}}
+};
 // Merge building templates with race specifics
 for (const rk in RACES) {
   const R = RACES[rk]; R.b = {};
+  if (R.wild) { for (const k in R.units) R.units[k].key = k; continue; }
   for (const k of BORDER) {
     R.b[k] = Object.assign({key: k, name: R.bn[k], desc: BDESC[k]}, BB[k]);
     if (k === 'turret') R.b[k].w = R.tw;
@@ -337,26 +352,37 @@ function fmtTime(s) { s = Math.floor(s); return Math.floor(s / 60) + ':' + Strin
 function costStr(c) { return c[0] + (c[1] ? ' · ' + c[1] + '⚡' : ''); }
 
 /* ============================== MAP ============================== */
-// Terrain: 0 grass, 1 sand, 2 rock, 3 water, 4 forest, 5 moss, 6 ford
-const PASS = [1, 1, 0, 0, 0, 1, 1];
+// Terrain: 0 grass/plateau, 1 sand, 2 rock/mesa, 3 water/oasis, 4 forest/scrub, 5 moss/basalt, 6 ford, 7 dunes
+// Desert planet reuses the indices with a different palette; 7 = deep dunes (passable, not buildable)
+const PASS = [1, 1, 0, 0, 0, 1, 1, 1];
 let MW = 0, MH = 0, TERR = null, BLOCK = null, VIS = null, EXP = null;
 
-function genMap(seed, size, nPlayers) {
+function genMap(seed, size, nPlayers, planet) {
+  const desert = planet === 'desert';
   MW = MH = size;
   TERR = new Uint8Array(size * size);
   const R = mulberry(seed), s = seed % 997;
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const e = fbm(x / 15, y / 15, s), m = fbm(x / 10 + 50, y / 10 + 50, s + 99);
     let t = 0;
-    if (e > 0.655) t = 2; else if (e < 0.335) t = 3; else if (e < 0.365) t = 1;
-    else if (m > 0.635) t = 4; else if (m < 0.37) t = 5; else if (e > 0.61) t = 1;
+    if (desert) {
+      const e = fbm(x / 13, y / 13, s), m = fbm(x / 7 + 30, y / 7 + 30, s + 55);
+      t = 7;
+      if (e > 0.565) t = e > 0.685 ? 2 : (m > 0.66 ? 5 : 0);
+      else if (e > 0.54) t = 1;
+      else if (e < 0.31 && m > 0.6) t = 3;
+      else if (e < 0.34 && m > 0.56) t = 4;
+    } else {
+      const e = fbm(x / 15, y / 15, s), m = fbm(x / 10 + 50, y / 10 + 50, s + 99);
+      if (e > 0.655) t = 2; else if (e < 0.335) t = 3; else if (e < 0.365) t = 1;
+      else if (m > 0.635) t = 4; else if (m < 0.37) t = 5; else if (e > 0.61) t = 1;
+    }
     if (x < 2 || y < 2 || x >= size - 2 || y >= size - 2) t = 2;
     TERR[y * size + x] = t;
   }
   const setT = (x, y, t) => { x |= 0; y |= 0; if (x >= 2 && y >= 2 && x < size - 2 && y < size - 2) TERR[y * size + x] = t; };
   const getT = (x, y) => TERR[(y | 0) * size + (x | 0)];
   // Rivers (with fords so ground units can cross)
-  const nr = size >= 128 ? 2 : 1;
+  const nr = desert ? 0 : size >= 128 ? 2 : 1;
   for (let r = 0; r < nr; r++) {
     const vertical = R() < 0.5;
     let x = vertical ? size * (0.25 + R() * 0.5) : 2, y = vertical ? 2 : size * (0.25 + R() * 0.5);
@@ -382,6 +408,16 @@ function genMap(seed, size, nPlayers) {
       if (!PASS[t] || t === 6 || !keepSoft) setT(cx + x, cy + y, (t === 1 || t === 5) && keepSoft ? t : 0);
     }
   };
+  // desert: raise a ragged rock plateau so bases have buildable ground
+  const plateau = (cx, cy, rad) => {
+    if (!desert) return;
+    for (let y = -rad - 3; y <= rad + 3; y++) for (let x = -rad - 3; x <= rad + 3; x++) {
+      const d = Math.hypot(x, y), edge = rad + (vnoise((cx + x) / 3, (cy + y) / 3, s + 5) - 0.5) * 5;
+      if (d > edge) continue;
+      const t = getT(cx + x, cy + y);
+      if (t === 7 || t === 1 || (d < rad - 2 && t !== 0)) setT(cx + x, cy + y, d > edge - 1.5 && t === 7 ? 1 : 0);
+    }
+  };
   const carve = (x0, y0, x1, y1) => {
     const n = Math.ceil(dist(x0, y0, x1, y1) * 2), px = -(y1 - y0), py = x1 - x0, pl = Math.hypot(px, py) || 1;
     for (let i = 0; i <= n; i++) {
@@ -396,7 +432,7 @@ function genMap(seed, size, nPlayers) {
   for (const st of starts) carve(st.tx, st.ty, c, c);
   for (let i = 0; i < starts.length; i++) { const a = starts[i], b = starts[(i + 1) % starts.length]; if (starts.length > 2 && R() < 0.6) carve(a.tx, a.ty, b.tx, b.ty); }
   clear(c | 0, c | 0, 4, true);
-  for (const st of starts) clear(st.tx, st.ty, 10, true), clear(st.tx, st.ty, 7, false);
+  for (const st of starts) plateau(st.tx, st.ty, 12), clear(st.tx, st.ty, 10, true), clear(st.tx, st.ty, 7, false);
 
   const res = [], clusters = [];
   const placeRes = (x, y, kind, amt) => {
@@ -418,7 +454,7 @@ function genMap(seed, size, nPlayers) {
     const x = 9 + R() * (size - 18) | 0, y = 9 + R() * (size - 18) | 0;
     if (starts.some(st => dist(st.tx, st.ty, x, y) < 20)) continue;
     if (clusters.some(cl => dist(cl.tx, cl.ty, x, y) < 15)) continue;
-    clear(x, y, 5, true);
+    plateau(x, y, 6); clear(x, y, 5, true);
     const rich = dist(x, y, c, c) < size * 0.18, a0c = R() * TAU, n = rich ? 8 : 6;
     for (let i = 0; i < n; i++) { const a = a0c + i * 0.36; placeRes(x + Math.cos(a) * 3.6, y + Math.sin(a) * 3.6, 'min', rich ? 1800 : 1200); }
     placeRes(x + Math.cos(a0c - 1.3) * 3.6, y + Math.sin(a0c - 1.3) * 3.6, 'cry', 900);
@@ -434,7 +470,17 @@ function genMap(seed, size, nPlayers) {
     clear(x, y, 2, false);
     ruins.push({tx: x, ty: y, looted: 0, v: R() * 1000 | 0});
   }
-  return {starts, res, clusters, ruins};
+  // sand dragon lairs: open dunes far from every start
+  const dragons = [];
+  if (desert) {
+    const want = Math.max(2, Math.round(size / 40));
+    for (let tries = 0; tries < 2000 && dragons.length < want; tries++) {
+      const x = 4 + R() * (size - 8) | 0, y = 4 + R() * (size - 8) | 0;
+      if (getT(x, y) !== 7 || starts.some(st => dist(st.tx, st.ty, x, y) < 20) || dragons.some(d => dist(d.tx, d.ty, x, y) < 18)) continue;
+      dragons.push({tx: x, ty: y});
+    }
+  }
+  return {starts, res, clusters, ruins, dragons};
 }
 
 /* ============================== STATE / ENTITIES ============================== */
@@ -511,7 +557,7 @@ function astar(sx, sy, goal, hx, hy, maxIt) {
       if (!passable(nx, ny)) continue;
       if (d >= 4 && (!passable(cx + D[0], cy) || !passable(cx, cy + D[1]))) continue;
       const ni = ny * W + nx; if (AS.closed[ni] === gen) continue;
-      const ng = AS.g[cur] + D[2];
+      const ng = AS.g[cur] + D[2] * (TERR[ni] === 7 ? 1.6 : 1); // prefer rock over dragon dunes
       if (AS.open[ni] !== gen || ng < AS.g[ni]) { AS.open[ni] = gen; AS.g[ni] = ng; AS.from[ni] = cur; hpush(ni, ng + h(nx, ny) * 1.05); }
     }
   }
@@ -601,7 +647,7 @@ const isEnemy = (a, b) => a.owner !== b.owner && b.k !== 'r' && b.owner >= 0;
 function findTarget(u, range, st, rangeFromEdge) {
   let best = null, bs = 1e9;
   query(u.x, u.y, range + 70, e => {
-    if (e.dead || !isEnemy(u, e)) return;
+    if (e.dead || e.sub || !isEnemy(u, e)) return;
     if (e.fly && !st.hitsAir) return;
     const d = edgeDist(u.x, u.y, e) - (rangeFromEdge ? u.r || 0 : 0);
     if (d > range) return;
@@ -667,7 +713,7 @@ function canPlace(owner, type, tx, ty, ignoreFog) {
   if (tx < 2 || ty < 2 || tx + s > MW - 2 || ty + s > MH - 2) return false;
   for (let y = ty - 1; y <= ty + s; y++) for (let x = tx - 1; x <= tx + s; x++) {
     const i = y * MW + x, inside = x >= tx && y >= ty && x < tx + s && y < ty + s;
-    if (inside) { if (BLOCK[i] !== 0) return false; if (!ignoreFog && !EXP[i]) return false; }
+    if (inside) { if (BLOCK[i] !== 0 || TERR[i] === 7) return false; if (!ignoreFog && !EXP[i]) return false; }
     else if (BLOCK[i] === 3) return false; // keep mining lanes open
   }
   if (type !== 'hq' && type !== 'depot') {
@@ -775,7 +821,7 @@ function update(dt) {
     G.slowT = 1;
     G.resLoad = {};
     for (const e of G.ents) if (e.k === 'u' && !e.dead && e.o.t === 'mine' && e.o.rid) G.resLoad[e.o.rid] = (G.resLoad[e.o.rid] || 0) + 1;
-    checkObjectives(); checkEnd();
+    checkObjectives(); checkEnd(); dragonRespawn();
   }
   for (const p of G.players) if (p.ai && p.alive) { p.ai.t -= dt; if (p.ai.t <= 0) { p.ai.t = DIFF[G.set.diff].tick; aiTick(p); } }
   if (G.dirty) { G.ents = G.ents.filter(e => !e.dead); G.dirty = false; }
@@ -820,6 +866,7 @@ function engage(u, tgt, st, dt) {
   return false;
 }
 function updateUnit(u, dt) {
+  if (u.race === 'wild') { updateDragon(u, dt); return; }
   const st = US(u), o = u.o, R = RACES[u.race];
   if (u.buffT > 0) u.buffT -= dt;
   u.cd -= dt * (u.buffT > 0 && u.buffK === 'od' ? 1.7 : 1);
@@ -837,7 +884,7 @@ function updateUnit(u, dt) {
     }
     case 'hold': {
       let t = o.tid && get(o.tid);
-      if (t && edgeDist(u.x, u.y, t) - u.r > st.range) t = null;
+      if (t && (t.sub || edgeDist(u.x, u.y, t) - u.r > st.range)) t = null;
       if (!t && u.scanT <= 0) { u.scanT = 0.3; t = findTarget(u, st.range, st, true); o.tid = t ? t.id : 0; }
       if (t) { const a = Math.atan2(t.y - u.y, t.x - u.x); u.aim = angLerp(u.aim, a, dt * 12); u.ang = angLerp(u.ang, a, dt * 8); if (u.cd <= 0) { fire(u, t, st); u.cd = st.cd; } }
       break;
@@ -850,7 +897,7 @@ function updateUnit(u, dt) {
       break;
     case 'amove': case 'patrol': {
       let t = o.tid && get(o.tid);
-      if (t && (edgeDist(u.x, u.y, t) > st.sight * T * 1.4 || (t.fly && !st.hitsAir))) t = null;
+      if (t && (t.sub || edgeDist(u.x, u.y, t) > st.sight * T * 1.4 || (t.fly && !st.hitsAir))) t = null;
       if (!t && u.scanT <= 0) { u.scanT = 0.4; t = findTarget(u, st.sight * T, st); if (t) o.tid = t.id; else if (o.tid) { o.tid = 0; setPath(u, o.x, o.y); } }
       if (t) { engage(u, t, st, dt); o.lost = 1; }
       else {
@@ -865,7 +912,7 @@ function updateUnit(u, dt) {
     }
     case 'attack': {
       const t = get(o.id);
-      if (!t || (t.fly && !st.hitsAir) || (u.owner === 0 && t.k === 'u' && !isVisible(t) && edgeDist(u.x, u.y, t) > st.range + 40)) { u.o = {t: 'idle'}; u.path = null; break; }
+      if (!t || t.sub || (t.fly && !st.hitsAir) || (u.owner === 0 && t.k === 'u' && !isVisible(t) && edgeDist(u.x, u.y, t) > st.range + 40)) { u.o = {t: 'idle'}; u.path = null; break; }
       if (o.auto && dist(u.x, u.y, o.hx, o.hy) > st.sight * T * 1.8) { u.o = {t: 'move', x: o.hx, y: o.hy}; setPath(u, o.hx, o.hy); break; }
       engage(u, t, st, dt);
       break;
@@ -877,7 +924,7 @@ function updateUnit(u, dt) {
   if (!u.fly && !(o.t === 'mine' || o.t === 'build')) {
     let px = 0, py = 0;
     query(u.x, u.y, 40, e => {
-      if (e === u || e.k !== 'u' || e.fly || e.dead) return;
+      if (e === u || e.k !== 'u' || e.fly || e.dead || e.sub) return;
       const dx = u.x - e.x, dy = u.y - e.y, d = Math.hypot(dx, dy), m = (u.r + e.r) * 0.9;
       if (d < m && d > 0.01) { const f = (m - d) / d; px += dx * f; py += dy * f; }
       else if (d <= 0.01) { px += Math.random() - 0.5; py += Math.random() - 0.5; }
@@ -974,7 +1021,7 @@ function updateBuilding(b, dt) {
   if (st.w) {
     b.scanT -= dt; b.cd -= dt;
     let t = b.tid && get(b.tid);
-    if (t && edgeDist(b.x, b.y, t) > st.w.range) t = null;
+    if (t && (t.sub || edgeDist(b.x, b.y, t) > st.w.range)) t = null;
     if (!t && b.scanT <= 0) { b.scanT = 0.3; t = findTarget(b, st.w.range, {hitsAir: 1}); b.tid = t ? t.id : 0; }
     if (t) {
       const a = Math.atan2(t.y - b.y, t.x - b.x); b.aim = angLerp(b.aim, a, dt * 8);
@@ -1024,6 +1071,7 @@ function damage(t, amt, src, w) {
   let a = amt * (t.k === 'b' ? ((w && w.vsB) || 1) : 1);
   a = Math.max(a * 0.3, a - (st.armor || 0));
   t.hp -= a; t.hitT = G.time;
+  if (t.race === 'wild') t.dmgTaken = (t.dmgTaken || 0) + a;
   const owner = src ? src.owner : -1;
   const p = G.players[t.owner];
   if (p.ai) p.ai.hit = {x: t.x, y: t.y, t: G.time, by: owner};
@@ -1059,6 +1107,11 @@ function kill(e, by) {
     if (vis) { explode(e.x, e.y - (e.fly ? 10 : 0), e.r * 1.4, false, e.race); if (!e.fly) G.decals.push({x: e.x, y: e.y, r: e.r * 1.3, t: G.time}); sfx(e.r > 12 ? 'boom' : 'pop', e.x, e.y); }
     if (by === 0) G.stats.kills++;
     if (e.owner === 0) G.stats.lost++;
+    if (e.race === 'wild') {
+      if (vis) { explode(e.x, e.y, 40, true); shake(6); }
+      G.dragonNext = G.time + 150;
+      if (by >= 0 && G.players[by]) { G.players[by].min += 300; if (by === 0) { toast('Sand dragon slain! +300 minerals', 'good'); floatText(e.x, e.y - 30, '+300', '#9ef0ff'); } }
+    }
   }
   if (G.decals.length > 70) G.decals.shift();
   const si = G.sel.indexOf(e.id); if (si >= 0) { G.sel.splice(si, 1); uiDirty(); }
@@ -1260,6 +1313,105 @@ function aiBuild(p, type, near, workers, anywhere) {
   return false;
 }
 
+/* ============================== SAND DRAGONS ============================== */
+const onDune = (x, y) => { const tx = tileOf(x), ty = tileOf(y); return tx >= 0 && ty >= 0 && tx < MW && ty < MH && TERR[ty * MW + tx] === 7; };
+function wildOwner() { const p = G.players.find(q => q.race === 'wild'); return p ? p.id : -1; }
+function spawnDragon(tx, ty) {
+  const d = mkUnit(wildOwner(), 'dragon', (tx + .5) * T, (ty + .5) * T);
+  Object.assign(d, {sub: 1, st: 'roam', tm: 0, cool: 10, trail: [], tid: 0, wx: 0, wy: 0, dmgTaken: 0});
+  return d;
+}
+function dragonRespawn() {
+  if (G.set.planet !== 'desert' || wildOwner() < 0) return;
+  const alive = G.ents.filter(e => e.race === 'wild' && !e.dead).length;
+  if (alive >= G.dragonMax || G.time < (G.dragonNext || 0)) return;
+  for (let i = 0; i < 300; i++) {
+    const x = 4 + Math.random() * (MW - 8) | 0, y = 4 + Math.random() * (MH - 8) | 0;
+    if (TERR[y * MW + x] !== 7 || VIS[y * MW + x]) continue;
+    if (G.ents.some(e => e.k === 'b' && !e.dead && dist(e.x, e.y, (x + .5) * T, (y + .5) * T) < 14 * T)) continue;
+    spawnDragon(x, y); G.dragonNext = G.time + 60; return;
+  }
+}
+// moves only across dune tiles; returns false if blocked
+function dragonMove(d, tx, ty, spd, dt) {
+  const dx = tx - d.x, dy = ty - d.y, dd = Math.hypot(dx, dy); if (dd < 1) return true;
+  const a = Math.atan2(dy, dx);
+  d.ang = angLerp(d.ang, a, dt * 3);
+  const s = Math.min(dd, spd * dt), nx = d.x + Math.cos(d.ang) * s, ny = d.y + Math.sin(d.ang) * s;
+  if (onDune(nx, ny)) { d.x = nx; d.y = ny; }
+  else if (onDune(nx, d.y)) d.x = nx;
+  else if (onDune(d.x, ny)) d.y = ny;
+  else return false;
+  const last = d.trail[d.trail.length - 1];
+  if (!last || dist(last[0], last[1], d.x, d.y) > 9) { d.trail.push([d.x, d.y]); if (d.trail.length > 16) d.trail.shift(); }
+  return true;
+}
+function dragonPrey(d, range) {
+  let best = null, bd = range;
+  query(d.x, d.y, range + 40, e => {
+    if (e.dead || e.k !== 'u' || e.fly || e.race === 'wild' || !onDune(e.x, e.y)) return;
+    const dd = dist(d.x, d.y, e.x, e.y); if (dd < bd) { bd = dd; best = e; }
+  });
+  return best;
+}
+function updateDragon(d, dt) {
+  const st = US(d);
+  if (d.sub && d.hp < st.hp) d.hp = Math.min(st.hp, d.hp + 18 * dt);
+  d.cool -= dt; d.cd -= dt; d.scanT -= dt;
+  const view = inView(d.x, d.y, 80) && isVisibleAt(d.x, d.y);
+  switch (d.st) {
+    case 'roam': {
+      if (!d.wx || dist(d.x, d.y, d.wx, d.wy) < 20 || !dragonMove(d, d.wx, d.wy, 70, dt)) {
+        for (let i = 0; i < 25; i++) {
+          const x = tileOf(d.x) + (Math.random() * 30 - 15 | 0), y = tileOf(d.y) + (Math.random() * 30 - 15 | 0);
+          if (x > 2 && y > 2 && x < MW - 3 && y < MH - 3 && TERR[y * MW + x] === 7) { d.wx = (x + .5) * T; d.wy = (y + .5) * T; break; }
+        }
+      }
+      if (d.cool <= 0 && d.scanT <= 0) {
+        d.scanT = 0.5;
+        const t = dragonPrey(d, 13 * T);
+        if (t) {
+          d.st = 'hunt'; d.tid = t.id; d.tm = 12;
+          if (t.owner === 0 && G.time - (G.dragonWarnT || -99) > 15) { G.dragonWarnT = G.time; const px = t.x, py = t.y; toast('⚠ Sand dragon hunting your units! Get off the dunes! (tap)', 'bad', () => { cam.x = px; cam.y = py; }); sfx('alarm'); }
+        }
+      }
+      break;
+    }
+    case 'hunt': {
+      const t = get(d.tid);
+      d.tm -= dt;
+      if (!t || t.fly || !onDune(t.x, t.y) || d.tm <= 0) { const n = dragonPrey(d, 6 * T); if (n && d.tm > 0) { d.tid = n.id; break; } d.st = 'roam'; d.cool = 3; d.wx = 0; break; }
+      dragonMove(d, t.x, t.y, 165, dt);
+      if (dist(d.x, d.y, t.x, t.y) < 28) { d.st = 'rise'; d.tm = 1.1; if (view) sfx('rumble'); }
+      break;
+    }
+    case 'rise':
+      d.tm -= dt;
+      if (view && Math.random() < dt * 30) G.parts.push({x: d.x + rnd(-30, 30), y: d.y + rnd(-30, 30), vx: rnd(-30, 30), vy: rnd(-40, -10), life: 0.6, max: 0.6, s: rnd(4, 9), c: 'rgba(200,160,100,', grow: 12, smoke: 1});
+      if (d.tm <= 0) {
+        d.sub = 0; d.st = 'surf'; d.tm = 6; d.dmgTaken = 0;
+        query(d.x, d.y, 100, e => { if (!e.dead && e.k === 'u' && !e.fly && e.race !== 'wild' && dist(d.x, d.y, e.x, e.y) < 58) damage(e, 115, d, null); });
+        if (view) { explode(d.x, d.y, 34, true, 'sand'); shake(7); sfx('roar'); }
+        G.decals.push({x: d.x, y: d.y, r: 40, t: G.time});
+      }
+      break;
+    case 'surf': {
+      d.tm -= dt;
+      const t = dragonPrey(d, 70) || (() => { let b = null; query(d.x, d.y, 80, e => { if (!b && !e.dead && e.k === 'u' && !e.fly && e.race !== 'wild' && dist(d.x, d.y, e.x, e.y) < 62) b = e; }); return b; })();
+      if (t) {
+        d.ang = angLerp(d.ang, Math.atan2(t.y - d.y, t.x - d.x), dt * 6);
+        if (d.cd <= 0) { d.cd = st.cd; damage(t, st.dmg, d, null); if (view) { spark(t.x, t.y, '#ffd08a', 5); sfx('melee', d.x, d.y); } }
+      }
+      if (d.tm <= 0 || d.dmgTaken > 700) { d.st = 'dive'; d.tm = 0.9; }
+      break;
+    }
+    case 'dive':
+      d.tm -= dt;
+      if (d.tm <= 0) { d.sub = 1; d.st = 'roam'; d.cool = 9; d.wx = 0; d.trail.length = 0; }
+      break;
+  }
+}
+
 /* ============================== FOG OF WAR ============================== */
 let FOG = null, FOGX = null, FOGD = null;
 const CIRC = {};
@@ -1302,12 +1454,13 @@ function spark(x, y, c, n) { for (let i = 0; i < n; i++) G.parts.push({x, y, vx:
 function smoke(x, y, s) { G.parts.push({x, y, vx: rnd(-8, 8), vy: rnd(-14, -4), life: 0.7, max: 0.7, s, c: 'rgba(120,120,120,', grow: 10, smoke: 1}); }
 function explode(x, y, size, big, race) {
   if (G.parts.length > 500) return;
-  const fire = race === 'alien' ? ['#b6ff5a', '#6aff3a', '#e0ffb0'] : ['#ffd25a', '#ff8a2a', '#fff3c0', '#ff5a1a'];
+  const fire = race === 'alien' ? ['#b6ff5a', '#6aff3a', '#e0ffb0'] : race === 'sand' ? ['#e8c48a', '#c89a5a', '#f6e2b8', '#a87a48'] : ['#ffd25a', '#ff8a2a', '#fff3c0', '#ff5a1a'];
+  const add = race === 'sand' ? 0 : 1;
   const n = big ? 26 : 10;
-  for (let i = 0; i < n; i++) { const a = Math.random() * TAU, sp = rnd(20, 90) * size / 20; G.parts.push({x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rnd(0.3, 0.7), max: 0.7, s: rnd(2, 4) * size / 18 + 1, c: fire[i % fire.length], add: 1, drag: 3}); }
+  for (let i = 0; i < n; i++) { const a = Math.random() * TAU, sp = rnd(20, 90) * size / 20; G.parts.push({x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rnd(0.3, 0.7), max: 0.7, s: rnd(2, 4) * size / 18 + 1, c: fire[i % fire.length], add, drag: 3}); }
   for (let i = 0; i < n / 2; i++) G.parts.push({x: x + rnd(-size, size) * 0.4, y: y + rnd(-size, size) * 0.4, vx: rnd(-10, 10), vy: rnd(-20, -5), life: rnd(0.8, 1.5), max: 1.5, s: size * 0.3, c: 'rgba(60,55,50,', grow: size * 0.6, smoke: 1});
   if (big) for (let i = 0; i < 10; i++) { const a = Math.random() * TAU, sp = rnd(60, 160); G.parts.push({x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rnd(0.5, 1), max: 1, s: 2.5, c: '#3a3a3a', drag: 2, deb: 1}); }
-  G.rings.push({x, y, r: 0, max: size * 1.6, c: race === 'alien' ? '#b6ff5a' : '#ffe0a0', t: 0.35});
+  G.rings.push({x, y, r: 0, max: size * 1.6, c: race === 'alien' ? '#b6ff5a' : race === 'sand' ? '#e8c48a' : '#ffe0a0', t: 0.35});
 }
 function floatText(x, y, s, c) { G.texts.push({x, y, s, c, t: 1.2}); }
 function shake(a) { G.shake = Math.min(10, (G.shake || 0) + a); }
@@ -1344,7 +1497,46 @@ function legs(c, n, len, spread, ph, col, w, x0) {
 
 /* ============================== UNIT ART ============================== */
 // Draws unit facing +x at origin. tm = time, an = walk animation phase, aim = turret angle relative to body
+function drawDragonHead(c, r, open, tm) {
+  // armored head seen from above with a radial maw of teeth
+  const C = RACES.wild.col;
+  circ(c, 0, 0, r, C.b);
+  for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + 0.3; c.save(); c.rotate(a); ell(c, r * 0.45, 0, r * 0.55, r * 0.5, C.a); c.restore(); }
+  circ(c, 0, 0, r * (0.35 + open * 0.35), '#2a1208');
+  glow(c, 0, 0, r * (0.25 + open * 0.3), '#ff7a2a', 0.5 + 0.3 * Math.sin(tm * 6));
+  c.fillStyle = '#f4e8cc';
+  const n = 14, ir = r * (0.35 + open * 0.35);
+  for (let i = 0; i < n; i++) { const a = i / n * TAU; c.beginPath(); c.moveTo(Math.cos(a - 0.15) * ir, Math.sin(a - 0.15) * ir); c.lineTo(Math.cos(a) * ir * (0.45 + 0.2 * (1 - open)), Math.sin(a) * ir * (0.45 + 0.2 * (1 - open))); c.lineTo(Math.cos(a + 0.15) * ir, Math.sin(a + 0.15) * ir); c.closePath(); c.fill(); }
+  c.strokeStyle = C.m2; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke();
+}
+function drawDragon(c, d, tm) {
+  const tr = d.trail || [], C = RACES.wild.col;
+  if (d.sub) {
+    // burrowing: sand mounds along the trail
+    const hunt = d.st === 'hunt' || d.st === 'rise';
+    for (let i = 0; i < tr.length; i++) { const f = (i + 1) / tr.length; c.globalAlpha = 0.25 + f * 0.35; ell(c, tr[i][0], tr[i][1], 6 + f * (hunt ? 12 : 8), 4 + f * (hunt ? 8 : 5), '#8a6438'); }
+    c.globalAlpha = 1;
+    ell(c, d.x, d.y, hunt ? 22 : 15, hunt ? 15 : 10, '#a77d4a'); ell(c, d.x - 3, d.y - 3, hunt ? 12 : 8, hunt ? 7 : 5, '#d6ae78');
+    if (d.st === 'rise') {
+      const f = 1 - d.tm / 1.1, pulse = 0.5 + 0.5 * Math.sin(tm * 25);
+      c.strokeStyle = 'rgba(255,80,40,' + (0.4 + pulse * 0.5) + ')'; c.lineWidth = 3; c.beginPath(); c.arc(d.x, d.y, 58, 0, TAU); c.stroke();
+      c.strokeStyle = 'rgba(120,80,40,.7)'; c.lineWidth = 4; for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(d.x, d.y, 15 + ((f * 3 + k / 3) % 1) * 40, 0, TAU); c.stroke(); }
+    }
+    return;
+  }
+  const k = d.st === 'dive' ? clamp(d.tm / 0.9, 0, 1) : 1;
+  ell(c, d.x + 6, d.y + 9, 30 * k, 18 * k, 'rgba(0,0,0,.35)');
+  for (let i = 0; i < tr.length - 1; i++) {
+    const f = (i + 1) / tr.length, r = (8 + f * 14) * k, p = tr[i];
+    circ(c, p[0], p[1], r, i % 2 ? C.a : '#9a764a'); circ(c, p[0] - r * .25, p[1] - r * .25, r * .5, C.m);
+  }
+  ell(c, d.x, d.y, 38 * k, 34 * k, '#8a6438');
+  c.save(); c.translate(d.x, d.y - 6 * k); c.rotate(d.ang); c.scale(k, k);
+  drawDragonHead(c, 24, 0.55 + 0.45 * Math.abs(Math.sin(tm * 3)), tm);
+  c.restore();
+}
 function drawUnitShape(c, race, type, team, tm, an, aim, carry) {
+  if (race === 'wild') { drawDragonHead(c, 20, 0.8, tm); return; }
   const C = RACES[race].col, ph = an * 0.35;
   if (race === 'human') {
     switch (type) {
@@ -1639,8 +1831,9 @@ function chunk(cx, cy) {
   cv = document.createElement('canvas'); cv.width = cv.height = CHP;
   const c = cv.getContext('2d'); c.translate(-cx * CHP, -cy * CHP);
   const x0 = cx * CH - 1, y0 = cy * CH - 1, x1 = cx * CH + CH, y1 = cy * CH + CH;
-  c.fillStyle = TCOL[0]; c.fillRect(cx * CHP, cy * CHP, CHP, CHP);
   const tt = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? 2 : TERR[y * MW + x];
+  if (G.set.planet === 'desert') { desertChunk(c, x0, y0, x1, y1, tt, cx, cy); drawRuins(c, x0, y0, x1, y1); CHUNKS.set(key, cv); if (CHUNKS.size > 90) CHUNKS.delete(CHUNKS.keys().next().value); return cv; }
+  c.fillStyle = TCOL[0]; c.fillRect(cx * CHP, cy * CHP, CHP, CHP);
   // grass detail
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const h = hash2(x, y, 3);
@@ -1683,7 +1876,59 @@ function chunk(cx, cy) {
       const g = hash2(x, y, 70 + k); circ(c, px - 1, py - 3, 1.8, g < .33 ? '#7affd8' : g < .66 ? '#e48aff' : '#b4ff6a');
     }
   }
-  // ruins
+  drawRuins(c, x0, y0, x1, y1);
+  CHUNKS.set(key, cv);
+  if (CHUNKS.size > 90) CHUNKS.delete(CHUNKS.keys().next().value);
+  return cv;
+}
+function blobs(c, x0, y0, x1, y1, tt, type, col, rad, off) {
+  c.fillStyle = col; c.beginPath();
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (tt(x, y) !== type) continue;
+    const px = (x + .5) * T + (hash2(x, y, 11) - .5) * 6 + (off ? off.x : 0), py = (y + .5) * T + (hash2(x, y, 12) - .5) * 6 + (off ? off.y : 0);
+    c.moveTo(px + rad, py); c.arc(px, py, rad, 0, TAU);
+  }
+  c.fill();
+}
+function desertChunk(c, x0, y0, x1, y1, tt, cx, cy) {
+  c.fillStyle = '#c8964f'; c.fillRect(cx * CHP, cy * CHP, CHP, CHP);
+  // wind-swept dune ridges
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (tt(x, y) !== 7) continue;
+    const px = x * T, py = y * T, ph = vnoise(x / 6, y / 6, 77) * 20;
+    for (let k = 0; k < 2; k++) {
+      const yy = py + 8 + k * 16 + Math.sin((x + ph) * 0.9) * 4;
+      c.strokeStyle = 'rgba(130,80,30,.28)'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(px - 2, yy); c.quadraticCurveTo(px + 16, yy - 6 + ph * 0.2, px + 34, yy); c.stroke();
+      c.strokeStyle = 'rgba(255,225,170,.25)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(px - 2, yy - 2.5); c.quadraticCurveTo(px + 16, yy - 8.5 + ph * 0.2, px + 34, yy - 2.5); c.stroke();
+    }
+  }
+  blobs(c, x0, y0, x1, y1, tt, 1, '#b4844c', 22); blobs(c, x0, y0, x1, y1, tt, 1, '#bb8d55', 15);
+  // rock plateaus (buildable)
+  for (const t of [0, 5, 2]) blobs(c, x0, y0, x1, y1, (x, y) => tt(x, y) === t ? 0 : -1, 0, 'rgba(70,40,20,.3)', 22, {x: 3, y: 5});
+  blobs(c, x0, y0, x1, y1, tt, 0, '#6e5c48', 22); blobs(c, x0, y0, x1, y1, tt, 0, '#7d6a55', 19); blobs(c, x0, y0, x1, y1, tt, 5, '#3e352e', 21); blobs(c, x0, y0, x1, y1, tt, 5, '#4a4038', 15);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const t = tt(x, y), px = (x + .5) * T, py = (y + .5) * T, h = hash2(x, y, 33);
+    if (t === 0 && h < 0.5) { c.strokeStyle = 'rgba(40,30,20,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(px - 10 + h * 8, py - 6); c.lineTo(px + h * 6, py + 2); c.lineTo(px + 8, py - 3 + h * 6); c.stroke(); }
+    if (t === 0 && h > 0.8) circ(c, px + (h - .9) * 60, py, 2.5, '#9a8770');
+  }
+  // oases and scrub
+  blobs(c, x0, y0, x1, y1, tt, 6, '#5aa0a0', 20); blobs(c, x0, y0, x1, y1, tt, 3, '#155a6a', 23); blobs(c, x0, y0, x1, y1, tt, 3, '#1f7a8a', 17); blobs(c, x0, y0, x1, y1, tt, 3, '#2a96a4', 9);
+  blobs(c, x0, y0, x1, y1, tt, 4, '#7a6a3a', 20);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (tt(x, y) === 4) for (let k = 0; k < 3; k++) {
+    const px = (x + .2 + hash2(x, y, 80 + k) * .6) * T, py = (y + .2 + hash2(x, y, 90 + k) * .6) * T;
+    circ(c, px + 2, py + 3, 6, 'rgba(0,0,0,.25)'); circ(c, px, py, 6, '#5d6e2c'); circ(c, px - 1.5, py - 1.5, 3.5, '#7f9440');
+  }
+  // red mesas
+  blobs(c, x0, y0, x1, y1, tt, 2, 'rgba(60,25,10,.4)', 22, {x: 5, y: 8});
+  blobs(c, x0, y0, x1, y1, tt, 2, '#7a4a2e', 22); blobs(c, x0, y0, x1, y1, tt, 2, '#9a5e3a', 17, {x: -2, y: -2}); blobs(c, x0, y0, x1, y1, tt, 2, '#b87a4e', 10, {x: -4, y: -5});
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (tt(x, y) === 2 && hash2(x, y, 31) < 0.2) { const px = (x + .5) * T, py = (y + .5) * T; line(c, px - 8, py - 2, px + 6, py + 4, 'rgba(60,25,10,.5)', 1.5); }
+  // bleached bones on the dunes
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (tt(x, y) === 7 && hash2(x, y, 41) < 0.012) {
+    const px = (x + .5) * T, py = (y + .5) * T; c.strokeStyle = '#efe2c4'; c.lineWidth = 2;
+    for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(px + i * 6 - 12, py, 7, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
+  }
+}
+function drawRuins(c, x0, y0, x1, y1) {
   for (const r of G.ruins) {
     if (r.tx < x0 - 2 || r.tx > x1 + 2 || r.ty < y0 - 2 || r.ty > y1 + 2) continue;
     const px = (r.tx + .5) * T, py = (r.ty + .5) * T;
@@ -1692,9 +1937,6 @@ function chunk(cx, cy) {
     c.fillStyle = '#4a4e56'; c.fillRect(px - 14, py - 10, 24, 22); circ(c, px - 2, py + 1, 6, '#2c3038');
     c.strokeStyle = 'rgba(255,180,60,.5)'; c.lineWidth = 2; c.beginPath(); c.moveTo(px - 6, py - 4); c.lineTo(px + 4, py + 6); c.stroke();
   }
-  CHUNKS.set(key, cv);
-  if (CHUNKS.size > 90) CHUNKS.delete(CHUNKS.keys().next().value);
-  return cv;
 }
 
 /* ============================== RENDER ============================== */
@@ -1750,6 +1992,7 @@ function render() {
   for (const u of G.ents) { if (u.k !== 'u' || u.dead || !inView(u.x, u.y)) continue; if (u.owner !== 0 && !isVisible(u)) continue; (u.fly ? air : ground).push(u); }
   ground.sort((a, b) => a.y - b.y);
   const drawU = u => {
+    if (u.race === 'wild') { drawDragon(c, u, tm); if (selSet.has(u.id) && !u.sub) { c.strokeStyle = '#ff5050'; c.lineWidth = 2; c.beginPath(); c.ellipse(u.x, u.y, 42, 32, 0, 0, TAU); c.stroke(); } return; }
     const sel = selSet.has(u.id), lift = u.fly ? 12 + Math.sin(tm * 3 + u.id) * 2 : 0;
     if (u.fly) ell(c, u.x + 4, u.y + 8, u.r * .8, u.r * .45, 'rgba(0,0,0,.3)'); else ell(c, u.x + 2, u.y + 3, u.r, u.r * .65, 'rgba(0,0,0,.3)');
     if (sel) { c.strokeStyle = u.owner === 0 ? '#5dff8a' : '#ff5050'; c.lineWidth = 1.5; c.beginPath(); c.ellipse(u.x, u.y + (u.fly ? 4 : 2), u.r + 4, (u.r + 4) * .7, 0, 0, TAU); c.stroke(); }
@@ -1796,7 +2039,7 @@ function render() {
     if (e.dead || e.k === 'r' || !inView(e.x, e.y, 80)) continue;
     const st = S(e), f = e.hp / st.hp, sel = selSet.has(e.id), recent = G.time - (e.hitT || -99) < 3;
     if (e.k === 'u') {
-      if (!(sel || recent || f < 1) || (e.owner !== 0 && !isVisible(e))) continue;
+      if (!(sel || recent || f < 1) || e.sub || (e.owner !== 0 && !isVisible(e))) continue;
       const lift = e.fly ? 12 : 0; bar(e.x, e.y - e.r - 8 - lift, Math.max(16, e.r * 2.2), f);
     } else {
       if (e.owner !== 0 && !isVisible(e)) continue;
@@ -1827,7 +2070,9 @@ let MMB = null, MMS = 0;
 function minimapBase() {
   MMB = document.createElement('canvas'); MMB.width = MW; MMB.height = MH;
   const c = MMB.getContext('2d'), img = c.createImageData(MW, MH);
-  const cols = [[42, 84, 70], [154, 123, 76], [100, 92, 84], [27, 74, 114], [24, 60, 48], [74, 52, 98], [58, 120, 150]];
+  const cols = G.set.planet === 'desert'
+    ? [[125, 106, 85], [180, 138, 85], [168, 113, 74], [31, 106, 122], [90, 90, 48], [74, 64, 56], [90, 160, 160], [200, 150, 79]]
+    : [[42, 84, 70], [154, 123, 76], [100, 92, 84], [27, 74, 114], [24, 60, 48], [74, 52, 98], [58, 120, 150], [200, 150, 79]];
   for (let i = 0; i < MW * MH; i++) { const k = cols[TERR[i]], v = (hash2(i % MW, i / MW | 0, 9) - .5) * 14; img.data[i * 4] = k[0] + v; img.data[i * 4 + 1] = k[1] + v; img.data[i * 4 + 2] = k[2] + v; img.data[i * 4 + 3] = 255; }
   c.putImageData(img, 0, 0);
 }
@@ -1841,6 +2086,7 @@ function renderMinimap() {
     if (e.k === 'r') { if (EXP[e.ty * MW + e.tx]) { c.fillStyle = e.kind === 'min' ? '#7fe6ff' : '#c86aff'; c.fillRect(e.x * k - 1, e.y * k - 1, 2 * DPR, 2 * DPR); } continue; }
     if (e.owner !== 0 && !(e.k === 'b' ? (e.seen || isVisible(e)) : isVisible(e))) continue;
     c.fillStyle = TEAM[e.owner];
+    if (e.race === 'wild') { c.fillStyle = '#ffb347'; c.beginPath(); c.arc(e.x * k, e.y * k, 3 * DPR, 0, TAU); c.fill(); continue; }
     if (e.k === 'b') { const w = Math.max(3 * DPR, e.sz * T * k); c.fillRect(e.x * k - w / 2, e.y * k - w / 2, w, w); if (e.type === 'hq') { c.strokeStyle = '#fff'; c.lineWidth = DPR; c.strokeRect(e.x * k - w / 2, e.y * k - w / 2, w, w); } }
     else c.fillRect(e.x * k - DPR, e.y * k - DPR, 2 * DPR, 2 * DPR);
   }
@@ -2184,7 +2430,7 @@ function pick(wx, wy) {
   for (const e of G.ents) {
     if (e.dead) continue;
     if (e.k === 'u') {
-      if (e.owner !== 0 && !isVisible(e)) continue;
+      if (e.sub || (e.owner !== 0 && !isVisible(e))) continue;
       const d = dist(wx, wy, e.x, e.y - (e.fly ? 12 : 0)) - e.r; if (d < slop && d < bd) { bd = d; best = e; }
     }
   }
@@ -2300,7 +2546,7 @@ function saveGame(silent) {
   if (!G || G.over) return;
   try {
     const ents = G.ents.filter(e => !e.dead).map(e => Object.assign({}, e));
-    const data = {v: 1, set: G.set, seed: G.seed, time: G.time, nextId: G.nextId, players: G.players, ents, exp: encodeExp(), ruins: G.ruins, clusters: G.clusters, obj: G.obj, stats: G.stats, found: G.found, cam: {x: cam.x, y: cam.y, z: cam.z}};
+    const data = {v: 1, set: G.set, seed: G.seed, time: G.time, nextId: G.nextId, players: G.players, ents, exp: encodeExp(), ruins: G.ruins, clusters: G.clusters, obj: G.obj, stats: G.stats, found: G.found, dragonMax: G.dragonMax, dragonNext: G.dragonNext, cam: {x: cam.x, y: cam.y, z: cam.z}};
     localStorage.setItem('sw_save', JSON.stringify(data));
     if (!silent) toast('Game saved', 'good');
   } catch (err) { if (!silent) toast('Save failed: storage unavailable', 'bad'); }
@@ -2309,10 +2555,10 @@ function hasSave() { try { return !!localStorage.getItem('sw_save'); } catch (e)
 function loadGame() {
   let data; try { data = JSON.parse(localStorage.getItem('sw_save')); } catch (e) { data = null; }
   if (!data || data.v !== 1) { toast('No saved game found', 'bad'); return false; }
-  genMap(data.seed, MAPS[data.set.map], data.set.enemies + 1);
+  genMap(data.seed, MAPS[data.set.map], data.set.enemies + 1, data.set.planet);
   EXP = null;
   initState(data.set, data.seed);
-  G.time = data.time; G.ruins = data.ruins; G.clusters = data.clusters; G.obj = data.obj; G.stats = data.stats; G.found = data.found || {};
+  G.time = data.time; G.dragonMax = data.dragonMax || 0; G.dragonNext = data.dragonNext || 0; G.ruins = data.ruins; G.clusters = data.clusters; G.obj = data.obj; G.stats = data.stats; G.found = data.found || {};
   G.players = data.players;
   decodeExp(data.exp);
   rebuildBlock(); astarInit(); gridInit(); fogInit(); minimapBase(); CHUNKS.clear();
@@ -2372,6 +2618,8 @@ function sfx(n, x, y) {
     case 'alert': for (let i = 0; i < 3; i++) tone('square', 880, 660, 0.12, 0.05, i * 0.18); break;
     case 'alarm': for (let i = 0; i < 4; i++) tone('sawtooth', 300, 600, 0.25, 0.05, i * 0.3); break;
     case 'buff': tone('sine', 200, 1200, 0.5, 0.1); break;
+    case 'rumble': noise(1.1, 0.35, 220); break;
+    case 'roar': tone('sawtooth', 160, 45, 1.1, 0.14); tone('square', 90, 40, 1.0, 0.08); noise(0.9, 0.4, 500); break;
   }
 }
 
@@ -2379,12 +2627,12 @@ function sfx(n, x, y) {
 function initState(set, seed) {
   G = {set: Object.assign({}, set), seed, time: 0, nextId: 1, ents: [], byId: new Map(), players: [], sel: [], mode: null, place: null, page: null,
     proj: [], beams: [], parts: [], rings: [], texts: [], decals: [], marks: [], strikes: [], pings: [], resLoad: {}, found: {},
-    stats: {mined: 0, trained: 0, built: 0, kills: 0, lost: 0, razed: 0, blost: 0}, obj: 0, fogT: 0, slowT: 0, autoT: 90, alertT: -99, dirty: false, paused: false, over: false, ruins: [], clusters: []};
+    dragonMax: 0, dragonNext: 0, stats: {mined: 0, trained: 0, built: 0, kills: 0, lost: 0, razed: 0, blost: 0}, obj: 0, fogT: 0, slowT: 0, autoT: 90, alertT: -99, dirty: false, paused: false, over: false, ruins: [], clusters: []};
 }
 function newGame(set) {
   const seed = (Math.random() * 1e9) | 0;
   const n = set.enemies + 1;
-  const map = genMap(seed, MAPS[set.map], n);
+  const map = genMap(seed, MAPS[set.map], n, set.planet);
   EXP = null;
   initState(set, seed);
   G.ruins = map.ruins; G.clusters = map.clusters;
@@ -2396,6 +2644,11 @@ function newGame(set) {
   }
   for (let i = 1; i < n; i++) G.players[i].ai = newAI(i);
   for (const r of map.res) mkRes(r);
+  if (set.planet === 'desert') {
+    G.players.push({id: n, race: 'wild', name: 'Sand Dragons', min: 0, en: 0, sup: 0, cap: 0, inc: 0, alive: false, abT: 0, ai: null, neutral: 1});
+    G.dragonMax = map.dragons.length; G.dragonNext = 0;
+    for (const d of map.dragons) spawnDragon(d.tx, d.ty);
+  }
   map.starts.forEach((st, i) => {
     const hq = mkBuilding(i, 'hq', st.tx - 2, st.ty - 2, true);
     for (let k = 0; k < 5; k++) {
@@ -2406,7 +2659,7 @@ function newGame(set) {
     if (i === 0) { cam.x = hq.x; cam.y = hq.y; cam.z = 1; }
   });
   startPlaying();
-  toast('Commander, we have landed. Build your base and prepare for war!', 'good');
+  toast(set.planet === 'desert' ? 'Commander, we have landed on a desert world. Stay off the open dunes: sand dragons hunt there!' : 'Commander, we have landed. Build your base and prepare for war!', 'good');
 }
 function startPlaying() {
   $('menu').classList.add('hidden'); $('over').classList.add('hidden'); $('pause').classList.add('hidden');
@@ -2418,11 +2671,12 @@ function startPlaying() {
 }
 
 /* ============================== MENUS ============================== */
-const SETUP = Object.assign({race: 'human', map: 'large', enemies: 3, diff: 'normal', speed: 'normal'}, JSON.parse(localStorage.getItem('sw_setup') || '{}'));
+const SETUP = Object.assign({planet: 'verdant', race: 'human', map: 'large', enemies: 3, diff: 'normal', speed: 'normal'}, JSON.parse(localStorage.getItem('sw_setup') || '{}'));
 let menuAnim = true;
 function buildSetup() {
   $('raceCards').innerHTML = ['human', 'alien', 'robot'].map(k => '<button class="rc' + (SETUP.race === k ? ' on' : '') + '" data-r="' + k + '"><img src="' + icon(k, 'u', k === 'alien' ? 'u4' : k === 'robot' ? 'u4' : 'u4') + '"><div class="rn">' + RACES[k].short + '</div><div style="font-size:10px;color:#8ab">' + RACES[k].name + '</div></button>').join('');
   $('raceDesc').innerHTML = RACES[SETUP.race].desc;
+  $('planetDesc').innerHTML = PLANETS[SETUP.planet].desc;
   document.querySelectorAll('.seg').forEach(s => s.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(SETUP[s.dataset.k]) === b.dataset.v)));
 }
 $('raceCards').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) { SETUP.race = b.dataset.r; buildSetup(); } });
