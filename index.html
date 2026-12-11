@@ -610,7 +610,11 @@ function setPath(u, gx, gy, ent) {
     hx = np[0]; hy = np[1]; goal = (x, y) => x === hx && y === hy;
     if (np[0] === tileOf(gx) && np[1] === tileOf(gy)) exact = [gx, gy];
   }
-  if (goal(sx, sy)) { u.path = exact ? exact : (ent ? null : [(hx + .5) * T, (hy + .5) * T]); return true; }
+  if (goal(sx, sy)) {
+    if (ent) { const h = ent.k === 'b' ? ent.sz * T / 2 : T / 2; u.path = [clamp(u.x, ent.x - h, ent.x + h), clamp(u.y, ent.y - h, ent.y + h)]; }
+    else u.path = exact ? exact : [(hx + .5) * T, (hy + .5) * T];
+    return true;
+  }
   const res = astar(sx, sy, goal, hx, hy, 5000);
   let p = res.pts;
   if (exact && res.found) { p.length -= 2; p.push(exact[0], exact[1]); }
@@ -708,6 +712,24 @@ function autoMine(u) {
     if (best) { orderUnits([u], 'mine', best.x, best.y, best); return true; }
   }
   return false;
+}
+// is this worker busy on an unfinished construction site?
+function isBuilding(u) { if (u.o.t !== 'build') return false; const b = get(u.o.bid); return !!(b && !b.dead && !b.built); }
+function builderOf(b) { return G.ents.find(e => e.k === 'u' && !e.dead && e.owner === b.owner && e.o.t === 'build' && e.o.bid === b.id) || null; }
+// every unfinished player site gets a worker: nearest one that is not already building
+function staffSites(owner) {
+  const sites = G.ents.filter(e => e.k === 'b' && !e.dead && e.owner === owner && !e.built);
+  for (const s of sites) {
+    if (builderOf(s)) continue;
+    let best = null, bd = 1e9;
+    for (const w of G.ents) {
+      if (w.k !== 'u' || w.dead || w.owner !== owner || !US(w).worker || isBuilding(w)) continue;
+      const busy = w.o.t === 'move' || w.o.t === 'attack' || w.o.t === 'amove' || w.o.t === 'patrol';
+      const d = dist(w.x, w.y, s.x, s.y) + (busy ? 4000 : 0) + (w.carry ? 120 : 0);
+      if (d < bd) { bd = d; best = w; }
+    }
+    if (best) { best.o = {t: 'build', bid: s.id}; best.path = null; best.idleT = 0; }
+  }
 }
 function nearestDepot(u) {
   let best = null, bd = 1e9;
@@ -847,7 +869,7 @@ function update(dt) {
     G.slowT = 1;
     G.resLoad = {};
     for (const e of G.ents) if (e.k === 'u' && !e.dead && e.o.t === 'mine' && e.o.rid) G.resLoad[e.o.rid] = (G.resLoad[e.o.rid] || 0) + 1;
-    checkObjectives(); checkEnd(); dragonRespawn(); autoQueueTick(1);
+    checkObjectives(); checkEnd(); dragonRespawn(); autoQueueTick(1); staffSites(0);
   }
   for (const p of G.players) if (p.ai && p.alive) { p.ai.t -= dt; if (p.ai.t <= 0) { p.ai.t = DIFF[G.set.diff].tick; aiTick(p); } }
   if (G.dirty) { G.ents = G.ents.filter(e => !e.dead); G.dirty = false; }
@@ -1004,7 +1026,7 @@ function mineStep(u, st, dt, spd) {
   } else { // back
     const d = nearestDepot(u);
     if (!d) { u.o = {t: 'idle'}; return; }
-    if (edgeDist(u.x, u.y, d) <= u.r + 12) {
+    if (edgeDist(u.x, u.y, d) <= u.r + 22) {
       const amt = u.carry * (p.ai ? DIFF[G.set.diff].mult : 1);
       if (u.ck === 'min') p.min += amt; else p.en += amt;
       if (u.owner === 0) { G.stats.mined += u.carry; if (inView(u.x, u.y)) floatText(d.x, d.y - d.sz * T / 2, '+' + u.carry, u.ck === 'min' ? '#9ef0ff' : '#b4ff6a'); }
@@ -1018,12 +1040,13 @@ function mineStep(u, st, dt, spd) {
 }
 function buildStep(u, st, dt, spd) {
   const b = get(u.o.bid);
-  if (!b || b.built) {
-    const r = nearestRes(u.x, u.y, 'min', 12 * T);
-    if (r && nearestDepot(u)) orderUnits([u], 'mine', r.x, r.y, r); else u.o = {t: 'idle'};
+  if (!b || b.dead || b.built) {
+    u.o = {t: 'idle'}; u.path = null;
+    if (u.owner === 0) { staffSites(0); if (isBuilding(u)) return; }
+    if (!autoMine(u)) u.o = {t: 'idle'};
     return;
   }
-  if (edgeDist(u.x, u.y, b) <= u.r + 14) {
+  if (edgeDist(u.x, u.y, b) <= u.r + 22) {
     u.path = null; u.ang = angLerp(u.ang, Math.atan2(b.y - u.y, b.x - u.x), dt * 8); u.anim += dt * 25;
     const bst = BS(b);
     b.prog += dt / bst.time; b.hp = Math.min(bst.hp, b.hp + bst.hp * 0.9 * dt / bst.time);
@@ -2374,11 +2397,13 @@ function gameOver(win) {
 
 /* ---- panel actions ---- */
 function pickBuilder() {
-  const sw = ownUnitsSel().filter(u => US(u).worker);
-  const pool = sw.length ? sw : G.ents.filter(e => e.k === 'u' && !e.dead && e.owner === 0 && US(e).worker);
-  if (!pool.length) return null;
+  const all = G.ents.filter(e => e.k === 'u' && !e.dead && e.owner === 0 && US(e).worker);
+  if (!all.length) return null;
+  const sw = ownUnitsSel().filter(u => US(u).worker && !isBuilding(u));
+  const free = all.filter(u => !isBuilding(u));
+  const pool = sw.length ? sw : free.length ? free : all;
   let best = null, bd = 1e9;
-  for (const w of pool) { const d = dist(w.x, w.y, cam.x, cam.y) + (w.o.t === 'build' ? 3000 : 0) + (w.carry ? 150 : 0); if (d < bd) { bd = d; best = w; } }
+  for (const w of pool) { const d = dist(w.x, w.y, cam.x, cam.y) + (w.carry ? 150 : 0); if (d < bd) { bd = d; best = w; } }
   return best;
 }
 function placeAtCenter(type) {
@@ -2452,11 +2477,11 @@ function act(a) {
     case 'confirmPlace': {
       const P = G.place; if (!P) break;
       if (!canPlace(0, P.type, P.tx, P.ty)) { toast(P.type === 'hq' || P.type === 'depot' ? 'Cannot build there' : 'Cannot build there. Stay inside your territory on open, explored ground.', 'bad'); break; }
-      let w = get(P.builder); if (!w) w = pickBuilder();
-      const b = startConstruction(0, P.type, P.tx, P.ty, w);
+      let w = get(P.builder); if (!w || w.dead || isBuilding(w)) w = pickBuilder();
+      const b = startConstruction(0, P.type, P.tx, P.ty, w && !isBuilding(w) ? w : null);
       if (!b) { toast('Not enough resources', 'bad'); break; }
       G.marks.push({x: b.x, y: b.y, t: 0.7, c: '#5dff8a'});
-      G.place = null; setMode(null); setSel([w.id]);
+      G.place = null; setMode(null); if (!b.built) staffSites(0); { const bw = builderOf(b); if (bw) setSel([bw.id]); }
       break;
     }
     case 't': {
