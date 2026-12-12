@@ -119,7 +119,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 #menu.demo{background:transparent}
 #menu.demo #menuBg{display:none}
 #menu.demo::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(rgba(2,4,10,.55),rgba(2,4,10,.15) 45%,rgba(2,4,10,0) 70%,rgba(2,4,10,.35))}
-#mMain{margin:0 auto auto;background:rgba(4,10,20,.62)}
+#mMusic{position:absolute;top:8px;right:8px;width:38px;height:38px;border-radius:50%;border:1px solid var(--cy2);background:rgba(8,20,34,.8);color:#9ef0ff;font-size:20px;line-height:1;padding:0;z-index:2}
+#mMusic.off{color:#567;border-color:#345;text-decoration:line-through}
+#mMain{position:relative;margin:0 auto auto;background:rgba(4,10,20,.62)}
 #app.attract{grid-template-rows:1fr!important;grid-template-columns:1fr!important;grid-template-areas:"field"!important}
 #app.attract #top,#app.attract #panel,#app.attract #mmWrap,#app.attract #mmToggle,#app.attract #fbtns,#app.attract #obj,#app.attract #toasts,#app.attract #modeBar,#app.attract #advisor,#app.attract #tut{display:none!important}
 .logo{position:relative;text-align:center;margin:2px 0 6px;font-family:"Futura-CondensedExtraBold","Futura","Avenir Next Condensed","Arial Black",Impact,sans-serif;font-style:italic;font-weight:900;line-height:.86;user-select:none;-webkit-user-select:none}
@@ -234,7 +236,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 <div id="menu" class="ov">
   <canvas id="menuBg"></canvas>
-  <div class="mbox" id="mMain">
+  <div class="mbox" id="mMain"><button id="mMusic" aria-label="Music">♪</button>
     <div class="logo"><span class="lw l1">SPACE</span><span class="lw l2">WARS</span><span class="lw l1 sh" aria-hidden="true">SPACE</span><span class="lw l2 sh" aria-hidden="true">WARS</span><span class="bar"></span></div>
     <div class="subt">— GALACTIC DOMINION —</div>
     <button class="mbtn go hidden" id="mContinue">Continue Campaign</button>
@@ -270,6 +272,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <button class="mbtn alt" id="pLoad">Load Game</button>
     <button class="mbtn alt" id="pLayout">Layout: Auto</button>
     <button class="mbtn alt" id="pSound">Sound: On</button>
+    <button class="mbtn alt" id="pMusic">Music: On</button>
     <button class="mbtn alt" id="pHelp">How to Play</button>
     <button class="mbtn alt" id="pQuit" style="border-color:rgba(255,90,90,.6)">Quit to Main Menu</button>
   </div>
@@ -3599,7 +3602,7 @@ function icon(race, kind, type) {
 /* ============================== UI ============================== */
 const ctx = $('cv').getContext('2d'), mctx = $('mm').getContext('2d');
 let UIK = '', uiTimer = 0, PANEL_COLLAPSED = false;
-const PREF = Object.assign({layout: 'auto', sound: true, mm: true}, JSON.parse(localStorage.getItem('sw_prefs') || '{}'));
+const PREF = Object.assign({layout: 'auto', sound: true, music: true, mm: true}, JSON.parse(localStorage.getItem('sw_prefs') || '{}'));
 const savePrefs = () => localStorage.setItem('sw_prefs', JSON.stringify(PREF));
 function uiDirty() { UIK = ''; }
 function toast(msg, cls, onTap) {
@@ -4193,6 +4196,169 @@ function sfx(n, x, y) {
   }
 }
 
+/* ============================== MUSIC ============================== */
+// Calm generative soundtrack, one theme per world, built live with Web Audio (no files).
+// A scheduler looks ~1.2 s ahead and lays down pads, a soft melody that wanders the theme's scale,
+// a bass note and the world's own ambience (birdsong, desert wind, blizzards, magma rumble, data blips...).
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+const MUS = {key: null, th: null, bus: null, out: null, rev: null, dly: null, next: 0, step: 0, bar: 0, deg: 0, chord: null};
+function musInit() {
+  const ac = SND.ac;
+  MUS.out = ac.createGain(); MUS.out.gain.value = 0; MUS.out.connect(ac.destination);
+  // reverb: a few seconds of decaying stereo noise
+  const len = ac.sampleRate * 3.2 | 0, ir = ac.createBuffer(2, len, ac.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+  MUS.rev = ac.createConvolver(); MUS.rev.buffer = ir; MUS.revG = ac.createGain(); MUS.rev.connect(MUS.revG); MUS.revG.connect(MUS.out);
+  // echo
+  MUS.dly = ac.createDelay(2); MUS.dlyFb = ac.createGain(); MUS.dlyG = ac.createGain();
+  MUS.dly.connect(MUS.dlyFb); MUS.dlyFb.connect(MUS.dly); MUS.dly.connect(MUS.dlyG); MUS.dlyG.connect(MUS.out); MUS.dlyG.connect(MUS.rev);
+}
+// one voice: oscillators (one per detune) -> lowpass -> envelope -> bus (+ reverb / echo sends)
+function mv(t, f, dur, o) {
+  const ac = SND.ac, g = ac.createGain(), fl = ac.createBiquadFilter(), vol = o.vol || 0.05, a = o.a || 0.01;
+  fl.type = o.ft || 'lowpass'; fl.frequency.value = o.cut || 4000; fl.Q.value = o.q || 0.7;
+  if (o.sweep) { fl.frequency.setValueAtTime(o.cut, t); fl.frequency.linearRampToValueAtTime(o.sweep, t + dur * 0.6); fl.frequency.linearRampToValueAtTime(o.cut, t + dur); }
+  g.gain.setValueAtTime(0, t);
+  if (o.pluck) { g.gain.linearRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
+  else { const r = o.r || dur * 0.4; g.gain.linearRampToValueAtTime(vol, t + a); g.gain.setValueAtTime(vol, t + Math.max(a, dur - r)); g.gain.linearRampToValueAtTime(0, t + dur); }
+  fl.connect(g); g.connect(MUS.bus);
+  if (o.wet) { const s = ac.createGain(); s.gain.value = o.wet; g.connect(s); s.connect(MUS.rev); }
+  if (o.echo) { const s = ac.createGain(); s.gain.value = o.echo; g.connect(s); s.connect(MUS.dly); }
+  for (const d of o.det || [0]) {
+    const os = ac.createOscillator(); os.type = o.type || 'sine'; os.frequency.setValueAtTime(f * (o.bend ? Math.pow(2, o.bend / 1200) : 1), t); os.detune.value = d;
+    if (o.bend) os.frequency.exponentialRampToValueAtTime(f, t + 0.08);
+    if (o.vib) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = o.vib; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.007, t + Math.min(dur, 0.6)); l.connect(lg); lg.connect(os.frequency); l.start(t); l.stop(t + dur + 0.05); }
+    os.connect(fl); os.start(t); os.stop(t + dur + 0.05);
+  }
+}
+// filtered noise for wind, rumble, breath, rain...
+function mn(t, dur, o) {
+  const ac = SND.ac, s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(), vol = o.vol || 0.02;
+  s.buffer = SND.noise; s.loop = true; fl.type = o.ft || 'bandpass'; fl.Q.value = o.q || 1;
+  fl.frequency.setValueAtTime(o.f0, t); if (o.f1) { fl.frequency.linearRampToValueAtTime(o.f1, t + dur * 0.5); fl.frequency.linearRampToValueAtTime(o.f2 || o.f0, t + dur); }
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + (o.a || dur * 0.4)); g.gain.linearRampToValueAtTime(0, t + dur);
+  s.connect(fl); fl.connect(g); g.connect(MUS.bus);
+  if (o.wet) { const w = ac.createGain(); w.gain.value = o.wet; g.connect(w); w.connect(MUS.rev); }
+  s.start(t, Math.random() * 0.8); s.stop(t + dur + 0.05);
+}
+// glassy / metal bell: inharmonic partials
+function mbell(t, f, vol, dur, parts, o) { parts.forEach((p, i) => mv(t, f * p, dur / (1 + i * 0.6), Object.assign({pluck: 1, a: 0.004, vol: vol / (1 + i * 1.4), wet: 0.6}, o || {}))); }
+const rnd1 = a => a[Math.random() * a.length | 0];
+// walk the melody one or two scale steps; land on chord tones on strong beats
+function mwalk(th, strong) {
+  const n = th.scale.length;
+  MUS.deg += rnd1([-2, -1, -1, 0, 1, 1, 2]); MUS.deg = clamp(MUS.deg, -2, n + 3);
+  if (strong && MUS.chord) { const tones = MUS.chord.map(c => ((c % 12) + 12) % 12); for (let k = 0; k < n && !tones.includes(th.scale[((MUS.deg % n) + n) % n]); k++) MUS.deg += MUS.deg > n ? -1 : 1; }
+  const d = MUS.deg, oct = Math.floor(d / n);
+  return th.root + th.scale[((d % n) + n) % n] + 12 * oct;
+}
+const THEMES = {
+  // green hills: warm major-seven pads, soft marimba, birdsong and a breeze
+  verdant: {root: 62, scale: [0, 2, 4, 7, 9], step: 0.375, bar: 16, wet: 0.35, echo: 0.15, dt: 0.5625,
+    chords: [[0, 7, 11, 16], [-7, 4, 9, 12], [-3, 7, 11, 14], [-5, 2, 7, 11]],
+    barFn(t, ch, len) {
+      for (const c of ch) mv(t, mtof(this.root - 12 + c), len * 1.15, {type: 'triangle', det: [-6, 6], a: 2, r: 2.5, vol: 0.022, cut: 1100, wet: 0.5});
+      mv(t, mtof(this.root - 24 + ch[0]), len * 0.5, {a: 0.3, vol: 0.06, cut: 400});
+      mv(t + len / 2, mtof(this.root - 24 + ch[0] + 7), len * 0.5, {a: 0.3, vol: 0.045, cut: 400});
+      if (Math.random() < 0.6) mn(t, len * 1.6, {f0: 300, f1: 700, vol: 0.012, q: 0.6});
+    },
+    stepFn(t, s) {
+      if (s % 2 === 0 && Math.random() < 0.34) { const m = mwalk(this, s % 4 === 0); mv(t, mtof(m + 12), 1.1, {pluck: 1, vol: 0.05, cut: 3000, wet: 0.35, echo: 0.25}); mv(t, mtof(m + 24), 0.25, {pluck: 1, vol: 0.012, wet: 0.3}); }
+      if (Math.random() < 0.012) { const f = 2400 + Math.random() * 1200; for (let k = 0; k < 3; k++) mv(t + k * 0.12, f, 0.1, {pluck: 1, a: 0.01, vol: 0.012, bend: 500, wet: 0.5}); }
+    }},
+  // ancient forest: slow dorian, breathy flute, kalimba, crickets and distant birds
+  forest: {root: 57, scale: [0, 2, 3, 5, 7, 9, 10], step: 0.5, bar: 12, wet: 0.5, echo: 0.1, dt: 0.75,
+    chords: [[0, 7, 10, 15], [-2, 5, 9, 14], [-4, 3, 7, 12], [-5, 2, 7, 10]],
+    barFn(t, ch, len) {
+      for (const c of ch) mv(t, mtof(this.root - 12 + c), len * 1.2, {type: 'sine', det: [-4, 5], a: 2.5, r: 2.5, vol: 0.026, cut: 900, wet: 0.6});
+      mv(t, mtof(this.root - 24 + ch[0]), len * 1.05, {type: 'triangle', a: 1, vol: 0.04, cut: 300});
+      if (Math.random() < 0.7) for (let k = 0; k < 6; k++) mv(t + Math.random() * len, 4200 + Math.random() * 600, 0.35, {type: 'sine', a: 0.02, vol: 0.004, vib: 40, wet: 0.3});
+    },
+    stepFn(t, s) {
+      if (s % 3 === 0 && Math.random() < 0.3) { const m = mwalk(this, s % 6 === 0); mv(t, mtof(m + 12), 1.6, {type: 'sine', a: 0.18, r: 0.8, vol: 0.045, vib: 5, wet: 0.6, echo: 0.2}); mn(t, 0.4, {f0: mtof(m + 12), q: 8, vol: 0.006, a: 0.1}); }
+      else if (Math.random() < 0.08) { const m = this.root + 12 + rnd1([0, 3, 7, 10, 12]); mv(t, mtof(m + 12), 0.9, {type: 'triangle', pluck: 1, vol: 0.03, cut: 2500, wet: 0.5}); }
+      if (Math.random() < 0.008) { const f = 1800 + Math.random() * 900; mv(t, f, 0.5, {a: 0.05, vol: 0.01, bend: -300, vib: 9, wet: 0.7}); mv(t + 0.6, f * 0.84, 0.6, {a: 0.05, vol: 0.008, vib: 9, wet: 0.7}); }
+    }},
+  // desert: drone, Hijaz-scale oud plucks, soft frame drum, wind over the dunes
+  desert: {root: 52, scale: [0, 1, 4, 5, 7, 8, 10], step: 0.42, bar: 16, wet: 0.4, echo: 0.12, dt: 0.84,
+    chords: [[0, 7, 12], [0, 7, 12], [1, 8, 13], [0, 7, 12]],
+    barFn(t, ch, len) {
+      mv(t, mtof(this.root - 12 + ch[0]), len * 1.1, {type: 'sawtooth', det: [-5, 5], a: 2, r: 2, vol: 0.016, cut: 420, sweep: 700, wet: 0.4});
+      mv(t, mtof(this.root - 12 + ch[1]), len * 1.1, {type: 'sine', a: 2, r: 2, vol: 0.03, wet: 0.3});
+      mv(t, mtof(this.root - 24), len * 1.05, {a: 1.5, vol: 0.05, cut: 300});
+      if (MUS.bar % 2 === 0) mn(t, len * 2, {f0: 250, f1: 900, f2: 300, q: 1.6, vol: 0.02});
+    },
+    stepFn(t, s) {
+      if ([0, 6, 10].includes(s)) { mv(t, 85, 0.35, {pluck: 1, vol: s ? 0.035 : 0.05, bend: 300, wet: 0.2}); mn(t, 0.12, {f0: 600, ft: 'lowpass', vol: 0.012, a: 0.005}); }
+      if (Math.random() < 0.28) {
+        const m = mwalk(this, s % 4 === 0) + 12, o = {type: 'triangle', pluck: 1, vol: 0.04, cut: 1800, bend: 25, wet: 0.35, echo: 0.15};
+        if (Math.random() < 0.25) mv(t - 0.06, mtof(m + 1), 0.15, Object.assign({}, o, {vol: 0.02}));
+        mv(t, mtof(m), 0.9, o); mv(t, mtof(m), 0.5, {type: 'sawtooth', pluck: 1, vol: 0.008, cut: 1200});
+      }
+    }},
+  // ice: lydian shimmer, glass bells with echoes, a blizzard howling far away
+  ice: {root: 54, scale: [0, 2, 4, 6, 7, 9, 11], step: 0.45, bar: 16, wet: 0.65, echo: 0.3, dt: 0.9,
+    chords: [[0, 7, 11, 18], [2, 9, 14, 18], [-1, 6, 11, 14], [4, 11, 16, 19]],
+    barFn(t, ch, len) {
+      for (const c of ch) mv(t, mtof(this.root + c), len * 1.2, {type: 'sine', det: [-7, 7], a: 3, r: 3, vol: 0.018, wet: 0.8});
+      mv(t, mtof(this.root - 24 + ch[0]), len * 1.05, {a: 2, vol: 0.04, cut: 300});
+      if (Math.random() < 0.7) mn(t, len * 1.8, {f0: 700, f1: 1500, f2: 600, q: 6, vol: 0.012, wet: 0.5});
+    },
+    stepFn(t, s) {
+      if (s % 2 === 0 && Math.random() < 0.3) { const m = mwalk(this, s % 4 === 0) + 24; mbell(t, mtof(m), 0.035, 3.2, [1, 2.76, 5.4], {echo: 0.4}); }
+      if (Math.random() < 0.02) mn(t, 0.05, {f0: 5000, ft: 'highpass', vol: 0.01, a: 0.004});
+    }},
+  // volcanic: deep slow drone, a calm "heartbeat" of the mountain, low gongs and crackling embers
+  volcanic: {root: 48, scale: [0, 1, 3, 5, 7, 8, 10], step: 0.55, bar: 12, wet: 0.5, echo: 0.1, dt: 1.1,
+    chords: [[0, 7, 15], [-4, 3, 8], [0, 7, 15], [-7, 5, 8]],
+    barFn(t, ch, len) {
+      for (const c of ch) mv(t, mtof(this.root - 12 + c), len * 1.15, {type: 'sawtooth', det: [-8, 8], a: 2.5, r: 2.5, vol: 0.014, cut: 300, sweep: 650, wet: 0.5});
+      mv(t, mtof(this.root - 24 + ch[0]), len * 1.05, {a: 1.5, vol: 0.06, cut: 200});
+      mv(t, 48, 0.5, {pluck: 1, a: 0.02, vol: 0.07}); mv(t + 0.32, 44, 0.6, {pluck: 1, a: 0.02, vol: 0.05});
+      if (Math.random() < 0.6) mn(t, len * 1.5, {f0: 90, f1: 160, ft: 'lowpass', vol: 0.03});
+    },
+    stepFn(t, s) {
+      if (s % 3 === 0 && Math.random() < 0.18) { const m = mwalk(this, s % 6 === 0) + 12; mbell(t, mtof(m), 0.04, 4.5, [1, 2.01, 2.99, 4.2], {cut: 1500}); }
+      if (Math.random() < 0.05) mn(t, 0.03, {f0: 2500, ft: 'highpass', vol: 0.012, a: 0.003});
+    }},
+  // cyber: chill synthwave, warm detuned pads, a soft echoing arpeggio and data blips
+  cyber: {root: 57, scale: [0, 2, 3, 5, 7, 8, 10], step: 0.1875, bar: 32, wet: 0.3, echo: 0.35, dt: 0.5625,
+    chords: [[0, 3, 7, 10], [-4, 0, 3, 7], [3, 7, 10, 14], [-2, 2, 5, 10]],
+    barFn(t, ch, len) {
+      for (const c of ch) mv(t, mtof(this.root - 12 + c), len * 1.05, {type: 'sawtooth', det: [-10, 10], a: 1.2, r: 1.5, vol: 0.011, cut: 850, wet: 0.5});
+    },
+    stepFn(t, s) {
+      const ch = MUS.chord, b = this.root - 24 + ch[0];
+      if (s % 8 === 0 || s % 8 === 3) mv(t, mtof(b), 0.45, {type: 'triangle', pluck: 1, vol: 0.05, cut: 500});
+      if (s % 2 === 0) { const i = (s / 2) % 8, n = ch[[0, 1, 2, 3, 2, 1, 2, 3][i]] + (i >= 4 ? 12 : 0); mv(t, mtof(this.root + n), 0.3, {type: 'square', pluck: 1, vol: 0.011, cut: 1600, echo: 0.45, wet: 0.3}); }
+      if (s % 8 === 4) mn(t, 0.08, {f0: 7000, ft: 'highpass', vol: 0.006, a: 0.004});
+      if (Math.random() < 0.015) mv(t, rnd1([1760, 2093, 2637]), 0.08, {type: 'sine', pluck: 1, vol: 0.012, echo: 0.6});
+    }},
+};
+// called every frame: switch theme with the world, keep the schedule ~1.2 s ahead
+function musicTick() {
+  if (!SND.ac || SND.ac.state !== 'running') return;
+  if (!MUS.out) musInit();
+  const key = G && THEMES[G.set.planet] ? G.set.planet : null, now = SND.ac.currentTime;
+  MUS.out.gain.setTargetAtTime(PREF.music ? (G && G.paused ? 0.8 : 1.4) : 0, now, 0.4);
+  if (key !== MUS.key) {
+    if (MUS.bus) { const old = MUS.bus; old.gain.setTargetAtTime(0, now, 0.7); setTimeout(() => old.disconnect(), 5000); }
+    MUS.key = key; MUS.th = key ? THEMES[key] : null; MUS.bus = null;
+    if (!MUS.th) return;
+    MUS.bus = SND.ac.createGain(); MUS.bus.gain.setValueAtTime(0, now); MUS.bus.gain.linearRampToValueAtTime(1, now + 3); MUS.bus.connect(MUS.out);
+    MUS.revG.gain.setTargetAtTime(MUS.th.wet, now, 0.5); MUS.dly.delayTime.setValueAtTime(MUS.th.dt, now); MUS.dlyFb.gain.setTargetAtTime(0.35, now, 0.5); MUS.dlyG.gain.setTargetAtTime(MUS.th.echo, now, 0.5);
+    MUS.next = now + 0.2; MUS.step = 0; MUS.bar = 0; MUS.deg = 2; MUS.ci = 0;
+  }
+  const th = MUS.th; if (!th || !PREF.music) { if (th) MUS.next = Math.max(MUS.next, now + 0.1); return; }
+  if (MUS.next < now - 1) MUS.next = now + 0.1; // tab was asleep: don't burst
+  while (MUS.next < now + 1.2) {
+    const t = MUS.next, s = MUS.step % th.bar;
+    if (s === 0) { MUS.chord = th.chords[MUS.ci % th.chords.length]; MUS.ci++; th.barFn(t, MUS.chord, th.bar * th.step); MUS.bar++; }
+    th.stepFn(t, s);
+    MUS.step++; MUS.next += th.step;
+  }
+}
+
 /* ============================== GAME SETUP ============================== */
 function initState(set, seed) {
   G = {set: Object.assign({}, set), seed, time: 0, nextId: 1, ents: [], byId: new Map(), players: [], sel: [], mode: null, place: null, page: null,
@@ -4537,12 +4703,16 @@ $('sBack').addEventListener('click', () => { $('slots').classList.add('hidden');
 function refreshMenuSaves() { const any = hasSave(); $('mContinue').classList.toggle('hidden', !any); $('mLoad').classList.toggle('hidden', !any); }
 $('pLayout').addEventListener('click', () => { const ks = ['auto', 'portrait', 'landscape']; PREF.layout = ks[(ks.indexOf(PREF.layout) + 1) % 3]; savePrefs(); applyLayout(); refreshPauseLabels(); uiDirty(); });
 $('pSound').addEventListener('click', () => { PREF.sound = !PREF.sound; savePrefs(); refreshPauseLabels(); });
+$('pMusic').addEventListener('click', () => { PREF.music = !PREF.music; savePrefs(); refreshPauseLabels(); audioUnlock(); });
+$('mMusic').addEventListener('click', e => { e.stopPropagation(); PREF.music = !PREF.music; savePrefs(); audioUnlock(); refreshMusicBtn(); });
+function refreshMusicBtn() { $('mMusic').textContent = '♪'; $('mMusic').classList.toggle('off', !PREF.music); $('mMusic').title = PREF.music ? 'Music on' : 'Music off'; }
+refreshMusicBtn();
 $('pHelp').addEventListener('click', () => $('helpOv').classList.remove('hidden'));
 $('pQuit').addEventListener('click', () => { saveGame(true); G = null; showMenu(); });
 $('oNext').addEventListener('click', () => { const set = Object.assign({}, G.set, {level: G.set.level + 1}); SETUP.level = set.level; localStorage.setItem('sw_setup', JSON.stringify(SETUP)); G = null; newGame(set); sfx('build'); });
 $('oNew').addEventListener('click', () => { G = null; showMenu(); $('mMain').classList.add('hidden'); $('mSetup').classList.remove('hidden'); buildSetup(); });
 $('oMenu').addEventListener('click', () => { G = null; showMenu(); });
-function refreshPauseLabels() { $('pLayout').textContent = 'Layout: ' + PREF.layout[0].toUpperCase() + PREF.layout.slice(1); $('pSound').textContent = 'Sound: ' + (PREF.sound ? 'On' : 'Off'); $('pLoad').classList.toggle('dis', !hasSave()); }
+function refreshPauseLabels() { $('pLayout').textContent = 'Layout: ' + PREF.layout[0].toUpperCase() + PREF.layout.slice(1); $('pSound').textContent = 'Sound: ' + (PREF.sound ? 'On' : 'Off'); $('pMusic').textContent = 'Music: ' + (PREF.music ? 'On' : 'Off'); $('pLoad').classList.toggle('dis', !hasSave()); }
 function showMenu() {
   $('pause').classList.add('hidden'); $('over').classList.add('hidden'); $('menu').classList.remove('hidden');
   $('mMain').classList.remove('hidden'); $('mSetup').classList.add('hidden');
@@ -4595,8 +4765,14 @@ function frame(now) {
     }
   }
   if (menuAnim && !$('menu').classList.contains('hidden')) menuRender();
+  musicTick();
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden && G && !G.over) saveGame(true); });
+// browsers only start audio after a tap: the first touch anywhere wakes the music (title screen included)
+['pointerdown', 'touchend', 'keydown'].forEach(ev => document.addEventListener(ev, () => audioUnlock(), {passive: true}));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && G && !G.over) saveGame(true);
+  if (SND.ac) { if (document.hidden) SND.ac.suspend(); else SND.ac.resume(); } // stay quiet in the background
+});
 window.addEventListener('pagehide', () => { if (G && !G.over) saveGame(true); });
 showMenu();
 requestAnimationFrame(frame);
