@@ -110,6 +110,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .lbl{font-size:12px;color:var(--dim);letter-spacing:2px;text-transform:uppercase;margin:12px 0 5px;font-weight:700}
 .seg{display:flex;gap:5px}
 .seg button{flex:1;min-height:44px;border:1px solid var(--cy2);border-radius:9px;background:#08131f;font-weight:700;font-size:14px}
+.seg[data-k="planet"] button{min-width:0;padding:0 2px;font-size:13px}
 .lvls button{min-width:0;padding:0;font-size:15px}
 .lvls button:disabled{opacity:.35}
 .seg button.on{background:linear-gradient(#1e6a96,#0f3a58);border-color:var(--cy);box-shadow:0 0 10px rgba(57,230,255,.35)}
@@ -171,7 +172,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="races" id="raceCards"></div>
     <div class="rdesc" id="raceDesc"></div>
     <div class="lbl">Planet</div>
-    <div class="seg" data-k="planet"><button data-v="verdant">Verdant</button><button data-v="desert">Desert</button><button data-v="volcanic">Volcanic</button><button data-v="ice">Ice World</button></div>
+    <div class="seg" data-k="planet"><button data-v="verdant">Verdant</button><button data-v="desert">Desert</button><button data-v="volcanic">Volcanic</button><button data-v="ice">Ice</button><button data-v="cyber">Cyber</button></div>
     <div class="rdesc" id="planetDesc" style="min-height:0"></div>
     <div class="lbl">Map size</div>
     <div class="seg" data-k="map"><button data-v="large">Large</button><button data-v="huge">Huge</button><button data-v="massive">Massive</button></div>
@@ -240,6 +241,7 @@ const TEAM = ['#36e2ff', '#ff4040', '#ffd23a', '#ff52d9', '#ff8f1f', '#8dff4f', 
 const PLANETS = {
   verdant: {name: 'Verdant World', desc: 'Alien grasslands, forests, rivers and lakes.'},
   desert: {name: 'Desert World', desc: 'Rock plateaus in a sea of dunes. <b>Sand dragons</b> hunt any ground unit on open sand. Stay on rock, fly, or cross fast.'},
+  cyber: {name: 'Cyber World', desc: 'A living circuit-board planet of server towers and bottomless data voids crossed by light bridges. Neon <b>data highways</b> rush ground units along. <b>Firewall sweeps</b> scan across marked zones: clear the red area before the laser wall passes.'},
   ice: {name: 'Ice World', desc: 'Snowfields, frozen lakes and pine forests. Ground units race across slick lake ice but wade slowly through deep snow. <b>Blizzards</b> sweep the map: inside one, units slow down, can barely see, and freeze unless they shelter near their own buildings.'},
   volcanic: {name: 'Volcanic World', desc: 'Basalt plains cut by <b>lava rivers</b>. Cross on cooled crust bridges. Glowing hot ground burns ground units, and <b>volcanoes erupt</b>: get out of the red circles!'}
 };
@@ -384,11 +386,12 @@ function costStr(c) { return c[0] + (c[1] ? ' · ' + c[1] + '⚡' : ''); }
 // Volcanic: 0 basalt, 1 ash, 2 obsidian ridge, 3 lava, 4 rock spires, 5 sulfur flats, 6 cooled crust bridge, 7 hot ground (burns ground units)
 const PASS = [1, 1, 0, 0, 0, 1, 1, 1];
 // Ice: 0 packed snow, 1 tundra gravel, 2 ice cliffs, 3 open water, 4 frozen pines, 5 deep snow (slow), 6 ice ford, 7 lake ice (fast, not buildable)
-let MW = 0, MH = 0, TERR = null, BLOCK = null, VIS = null, EXP = null, VOLC = false, ICE = false;
+// Cyber: 0 circuit floor, 1 data plates, 2 server towers, 3 data void, 4 crystal cores, 5 glitch floor, 6 light bridge, 7 data highway (fast, not buildable)
+let MW = 0, MH = 0, TERR = null, BLOCK = null, VIS = null, EXP = null, VOLC = false, ICE = false, CYB = false;
 
 function genMap(seed, size, nPlayers, planet) {
   const desert = planet === 'desert', volcanic = planet === 'volcanic';
-  VOLC = volcanic; ICE = planet === 'ice';
+  VOLC = volcanic; ICE = planet === 'ice'; CYB = planet === 'cyber';
   MW = MH = size;
   TERR = new Uint8Array(size * size);
   const R = mulberry(seed), s = seed % 997;
@@ -401,6 +404,14 @@ function genMap(seed, size, nPlayers, planet) {
       else if (e > 0.54) t = 1;
       else if (e < 0.31 && m > 0.6) t = 3;
       else if (e < 0.34 && m > 0.56) t = 4;
+    } else if (CYB) {
+      // blocky city grid: 3x3 tower blocks with streets between, voids and crystal cores in 2x2 steps
+      const bx = x >> 2, by = y >> 2, street = (x & 3) === 3 || (y & 3) === 3;
+      const eb = fbm(bx / 3.5, by / 3.5, s), ev = fbm((x >> 1) / 7, (y >> 1) / 7, s + 61), m = fbm((x >> 1) / 5 + 9, (y >> 1) / 5 + 9, s + 17);
+      if (ev < 0.31) t = 3;
+      else if (!street && eb > 0.6 && hash2(bx, by, s) < 0.75) t = 2;
+      else if (m > 0.7 && hash2(x >> 1, y >> 1, s + 3) < 0.55) t = 4;
+      else if (m < 0.36) t = 1; else if (m > 0.62) t = 5;
     } else if (ICE) {
       const e = fbm(x / 15, y / 15, s), m = fbm(x / 9 + 40, y / 9 + 40, s + 23);
       if (e > 0.665) t = 2; else if (e < 0.3) t = 3; else if (e < 0.37) t = 7;
@@ -420,7 +431,15 @@ function genMap(seed, size, nPlayers, planet) {
   const setT = (x, y, t) => { x |= 0; y |= 0; if (x >= 2 && y >= 2 && x < size - 2 && y < size - 2) TERR[y * size + x] = t; };
   const getT = (x, y) => TERR[(y | 0) * size + (x | 0)];
   // Rivers (with fords so ground units can cross)
-  const nr = desert ? 0 : (size >= 128 ? 2 : 1) + (volcanic ? 1 : 0);
+  const nr = desert || CYB ? 0 : (size >= 128 ? 2 : 1) + (volcanic ? 1 : 0);
+  // data highways: straight neon lanes across the whole map, bridging voids
+  if (CYB) {
+    const gap = 22, ox = 6 + (R() * 10 | 0), oy = 6 + (R() * 10 | 0);
+    for (let y = 2; y < size - 2; y++) for (let x = 2; x < size - 2; x++) {
+      const lane = ((x - ox) % gap + gap) % gap < 2 || ((y - oy) % gap + gap) % gap < 2;
+      if (lane) TERR[y * size + x] = TERR[y * size + x] === 3 ? 6 : 7;
+    }
+  }
   for (let r = 0; r < nr; r++) {
     const vertical = R() < 0.5;
     let x = vertical ? size * (0.25 + R() * 0.5) : 2, y = vertical ? 2 : size * (0.25 + R() * 0.5);
@@ -615,7 +634,7 @@ function astar(sx, sy, goal, hx, hy, maxIt) {
       if (!passable(nx, ny)) continue;
       if (d >= 4 && (!passable(cx + D[0], cy) || !passable(cx, cy + D[1]))) continue;
       const ni = ny * W + nx; if (AS.closed[ni] === gen) continue;
-      const ng = AS.g[cur] + D[2] * ((TERR[ni] === 7 ? (VOLC ? 3 : ICE ? 1 : 1.6) : TERR[ni] === 5 && ICE ? 1.5 : 1)); // prefer rock over dragon dunes / hot ground
+      const ng = AS.g[cur] + D[2] * ((TERR[ni] === 7 ? (VOLC ? 3 : ICE || CYB ? 1 : 1.6) : TERR[ni] === 5 && ICE ? 1.5 : 1)); // prefer rock over dragon dunes / hot ground
       if (AS.open[ni] !== gen || ng < AS.g[ni]) { AS.open[ni] = gen; AS.g[ni] = ng; AS.from[ni] = cur; hpush(ni, ng + h(nx, ny) * 1.05); }
     }
   }
@@ -914,6 +933,7 @@ function update(dt) {
   updateFx(dt);
   if (G.volc.length) updateVolcanoes(dt);
   if (ICE) updateStorms(dt);
+  if (CYB) updateSweeps(dt);
   G.fogT -= dt; if (G.fogT <= 0) { G.fogT = 0.2; updateFog(); }
   G.slowT -= dt;
   if (G.slowT <= 0) {
@@ -954,6 +974,7 @@ function unitSpeed(u, st) {
     if (!u.fly) { const t = TERR[tileOf(u.y) * MW + tileOf(u.x)]; if (t === 7) m *= 1.3; else if (t === 5) m *= 0.65; }
     if (u.storm) m *= u.fly ? 0.75 : 0.6;
   }
+  if (CYB && !u.fly && TERR[tileOf(u.y) * MW + tileOf(u.x)] === 7) m *= 1.4;
   return st.speed * m;
 }
 function engage(u, tgt, st, dt) {
@@ -1279,7 +1300,7 @@ function damage(t, amt, src, w) {
       if (owner === 0) { toast('⚠ ' + p.name + ' is retaliating against your attack!', 'bad'); }
     }
   }
-  if (t.owner === 0 && owner !== 0) {
+  if (t.owner === 0 && owner > 0) { // hazards (owner -1) have their own warnings
     if (G.time - G.alertT > 12) { G.alertT = G.time; G.alertPos = {x: t.x, y: t.y}; toast('⚠ We are under attack! (tap to view)', 'bad', () => { cam.x = G.alertPos.x; cam.y = G.alertPos.y; }); sfx('alert'); }
   }
   if (!G.pings.some(pg => dist(pg.x, pg.y, t.x, t.y) < 200 && G.time - pg.t < 2)) G.pings.push({x: t.x, y: t.y, t: G.time});
@@ -1669,6 +1690,69 @@ function explode(x, y, size, big, race) {
   for (let i = 0; i < n / 2; i++) G.parts.push({x: x + rnd(-size, size) * 0.4, y: y + rnd(-size, size) * 0.4, vx: rnd(-10, 10), vy: rnd(-20, -5), life: rnd(0.8, 1.5), max: 1.5, s: size * 0.3, c: 'rgba(60,55,50,', grow: size * 0.6, smoke: 1});
   if (big) for (let i = 0; i < 10; i++) { const a = Math.random() * TAU, sp = rnd(60, 160); G.parts.push({x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rnd(0.5, 1), max: 1, s: 2.5, c: '#3a3a3a', drag: 2, deb: 1}); }
   G.rings.push({x, y, r: 0, max: size * 1.6, c: race === 'alien' ? '#b6ff5a' : race === 'sand' ? '#e8c48a' : '#ffe0a0', t: 0.35});
+}
+/* ---- firewall sweeps ---- */
+// a laser wall crosses a marked zone: w x h rect, beam runs along the long side and travels across the short side
+function updateSweeps(dt) {
+  G.sweepT -= dt;
+  if (G.sweepT <= 0) {
+    G.sweepT = rnd(45, 70);
+    const hqs = G.ents.filter(e => e.k === 'b' && !e.dead && e.type === 'hq');
+    for (let tries = 0; tries < 40; tries++) {
+      const horiz = Math.random() < 0.5, L = rnd(22, 32) * T, D = rnd(10, 15) * T;
+      const w = horiz ? L : D, h = horiz ? D : L, x = rnd(2 * T, MW * T - w - 2 * T), y = rnd(2 * T, MH * T - h - 2 * T);
+      if (hqs.some(b => b.x > x - 12 * T && b.x < x + w + 12 * T && b.y > y - 12 * T && b.y < y + h + 12 * T)) continue;
+      // beam moves along y when the zone is wide (horizontal beam), along x when tall
+      const sw = {x, y, w, h, alongY: horiz, rev: Math.random() < 0.5, warn: 4, pos: 0, hit: new Set()};
+      G.sweeps.push(sw);
+      const cx = x + w / 2, cy = y + h / 2;
+      const near = G.ents.some(e => !e.dead && e.owner === 0 && e.k !== 'r' && e.x > x - 4 * T && e.x < x + w + 4 * T && e.y > y - 4 * T && e.y < y + h + 4 * T);
+      if (near) { toast('Firewall sweep incoming! Get out of the red zone!', 'bad'); sfx('alert'); G.pings.push({x: cx, y: cy, t: G.time}); }
+      break;
+    }
+  }
+  for (const sw of G.sweeps) {
+    if (sw.warn > 0) { sw.warn -= dt; continue; }
+    const span = sw.alongY ? sw.h : sw.w;
+    sw.pos += 110 * dt / span;
+    if (sw.pos >= 1) { sw.done = 1; continue; }
+    const f = sw.rev ? 1 - sw.pos : sw.pos, bx = sw.x + sw.w * f, by = sw.y + sw.h * f;
+    for (const e of G.ents) {
+      if (e.dead || e.k === 'r' || e.sub || sw.hit.has(e.id)) continue;
+      const hr = e.k === 'b' ? e.sz * T / 2 : e.r + 4;
+      if (e.x < sw.x - hr || e.x > sw.x + sw.w + hr || e.y < sw.y - hr || e.y > sw.y + sw.h + hr) continue;
+      if (sw.alongY ? Math.abs(e.y - by) <= hr : Math.abs(e.x - bx) <= hr) {
+        sw.hit.add(e.id); damage(e, e.k === 'b' ? 70 : 45, null);
+        if (inView(e.x, e.y)) spark(e.x, e.y, '#ff3a6a', 8);
+      }
+    }
+  }
+  if (G.sweeps.some(s => s.done)) G.sweeps = G.sweeps.filter(s => !s.done);
+}
+function drawSweeps(c, tm) {
+  for (const sw of G.sweeps) {
+    if (!inView(sw.x + sw.w / 2, sw.y + sw.h / 2, Math.max(sw.w, sw.h))) continue;
+    const blink = 0.5 + Math.sin(tm * 12) * 0.5;
+    c.fillStyle = 'rgba(255,40,90,' + (sw.warn > 0 ? 0.1 + blink * 0.1 : 0.08) + ')'; c.fillRect(sw.x, sw.y, sw.w, sw.h);
+    c.setLineDash([12, 8]); c.strokeStyle = 'rgba(255,60,110,.85)'; c.lineWidth = 2.5; c.strokeRect(sw.x, sw.y, sw.w, sw.h); c.setLineDash([]);
+    // direction chevrons
+    const dir = sw.rev ? -1 : 1;
+    c.strokeStyle = 'rgba(255,90,140,' + (sw.warn > 0 ? 0.4 + blink * 0.5 : 0.3) + ')'; c.lineWidth = 3;
+    for (let i = 1; i < 4; i++) {
+      const cx = sw.x + sw.w / 2, cy = sw.y + sw.h / 2;
+      if (sw.alongY) { const yy = sw.y + sw.h * i / 4; for (const xx of [cx - sw.w / 4, cx + sw.w / 4]) { c.beginPath(); c.moveTo(xx - 14, yy - 7 * dir); c.lineTo(xx, yy + 7 * dir); c.lineTo(xx + 14, yy - 7 * dir); c.stroke(); } }
+      else { const xx = sw.x + sw.w * i / 4; for (const yy of [cy - sw.h / 4, cy + sw.h / 4]) { c.beginPath(); c.moveTo(xx - 7 * dir, yy - 14); c.lineTo(xx + 7 * dir, yy); c.lineTo(xx - 7 * dir, yy + 14); c.stroke(); } }
+    }
+    if (sw.warn > 0) continue;
+    const f = sw.rev ? 1 - sw.pos : sw.pos, bx = sw.x + sw.w * f, by = sw.y + sw.h * f;
+    c.globalCompositeOperation = 'lighter';
+    for (const [lw, col] of [[18, 'rgba(255,40,100,.25)'], [8, 'rgba(255,80,140,.6)'], [3, '#ffe0f0']]) {
+      c.strokeStyle = col; c.lineWidth = lw; c.beginPath();
+      if (sw.alongY) { c.moveTo(sw.x, by); c.lineTo(sw.x + sw.w, by); } else { c.moveTo(bx, sw.y); c.lineTo(bx, sw.y + sw.h); }
+      c.stroke();
+    }
+    c.globalCompositeOperation = 'source-over';
+  }
 }
 /* ---- blizzards ---- */
 function inStorm(x, y) { for (const s of G.storms) { const dx = x - s.x, dy = y - s.y; if (dx * dx + dy * dy < s.r * s.r) return true; } return false; }
@@ -2169,6 +2253,7 @@ function chunk(cx, cy) {
   const c = cv.getContext('2d'); c.translate(-cx * CHP, -cy * CHP);
   const x0 = cx * CH - 1, y0 = cy * CH - 1, x1 = cx * CH + CH, y1 = cy * CH + CH;
   const tt = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? 2 : TERR[y * MW + x];
+  if (G.set.planet === 'cyber') { cyberChunk(c, x0, y0, x1, y1, tt, cx, cy); drawRuins(c, x0, y0, x1, y1); CHUNKS.set(key, cv); if (CHUNKS.size > 90) CHUNKS.delete(CHUNKS.keys().next().value); return cv; }
   if (G.set.planet === 'ice') { iceChunk(c, x0, y0, x1, y1, tt, cx, cy); drawRuins(c, x0, y0, x1, y1); CHUNKS.set(key, cv); if (CHUNKS.size > 90) CHUNKS.delete(CHUNKS.keys().next().value); return cv; }
   if (G.set.planet === 'volcanic') { volcanicChunk(c, x0, y0, x1, y1, tt, cx, cy); drawRuins(c, x0, y0, x1, y1); CHUNKS.set(key, cv); if (CHUNKS.size > 90) CHUNKS.delete(CHUNKS.keys().next().value); return cv; }
   if (G.set.planet === 'desert') { desertChunk(c, x0, y0, x1, y1, tt, cx, cy); drawRuins(c, x0, y0, x1, y1); CHUNKS.set(key, cv); if (CHUNKS.size > 90) CHUNKS.delete(CHUNKS.keys().next().value); return cv; }
@@ -2265,6 +2350,64 @@ function desertChunk(c, x0, y0, x1, y1, tt, cx, cy) {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (tt(x, y) === 7 && hash2(x, y, 41) < 0.012) {
     const px = (x + .5) * T, py = (y + .5) * T; c.strokeStyle = '#efe2c4'; c.lineWidth = 2;
     for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(px + i * 6 - 12, py, 7, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
+  }
+}
+function cyberChunk(c, x0, y0, x1, y1, tt, cx, cy) {
+  c.fillStyle = '#0b1324'; c.fillRect(cx * CHP, cy * CHP, CHP, CHP);
+  const edge = (x, y, t, col, w) => {
+    const px = x * T, py = y * T; c.strokeStyle = col; c.lineWidth = w; c.beginPath();
+    if (tt(x, y - 1) !== t) { c.moveTo(px, py); c.lineTo(px + T, py); }
+    if (tt(x, y + 1) !== t) { c.moveTo(px, py + T); c.lineTo(px + T, py + T); }
+    if (tt(x - 1, y) !== t) { c.moveTo(px, py); c.lineTo(px, py + T); }
+    if (tt(x + 1, y) !== t) { c.moveTo(px + T, py); c.lineTo(px + T, py + T); }
+    c.stroke();
+  };
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const t = tt(x, y), px = x * T, py = y * T, h = hash2(x, y, 33);
+    if (t === 0 || t === 5) {
+      c.strokeStyle = 'rgba(60,140,200,.14)'; c.lineWidth = 1; c.strokeRect(px + .5, py + .5, T - 1, T - 1);
+      if (h < 0.22) { // circuit traces
+        c.strokeStyle = 'rgba(57,230,255,.35)'; c.lineWidth = 1.5; c.beginPath();
+        const vert = h < 0.11; if (vert) { c.moveTo(px + 10, py); c.lineTo(px + 10, py + 18); c.lineTo(px + 22, py + 26); } else { c.moveTo(px, py + 12); c.lineTo(px + 16, py + 12); c.lineTo(px + 24, py + 20); }
+        c.stroke(); circ(c, vert ? px + 22 : px + 24, vert ? py + 26 : py + 20, 2.2, 'rgba(120,240,255,.7)');
+      }
+      if (t === 5) { c.fillStyle = 'rgba(200,60,255,.16)'; c.fillRect(px, py, T, T); if (h > 0.6) { c.fillStyle = 'rgba(255,90,230,.45)'; c.fillRect(px + h * 18, py + 6 + (h * 97 % 1) * 18, 10, 3); c.fillStyle = 'rgba(90,255,240,.35)'; c.fillRect(px + 4, py + h * 24, 14, 2); } }
+    } else if (t === 1) {
+      c.fillStyle = '#16233a'; c.fillRect(px + 1, py + 1, T - 2, T - 2);
+      c.fillStyle = 'rgba(120,170,220,.12)'; c.fillRect(px + 1, py + 1, T - 2, 3);
+      if (h < 0.3) circ(c, px + 6, py + 6, 1.5, '#39e6ff');
+    } else if (t === 3) {
+      c.fillStyle = '#02040a'; c.fillRect(px, py, T, T);
+      if (h < 0.35) { c.fillStyle = 'rgba(60,255,140,' + (0.15 + h) + ')'; for (let k = 0; k < 3; k++) c.fillRect(px + 6 + k * 8, py + (hash2(x, y, 40 + k) * 26 | 0), 2, 4); }
+    } else if (t === 6) {
+      c.fillStyle = 'rgba(57,230,255,.18)'; c.fillRect(px, py, T, T);
+      c.strokeStyle = 'rgba(120,240,255,.5)'; c.lineWidth = 1; c.strokeRect(px + 3.5, py + 3.5, T - 7, T - 7);
+    } else if (t === 7) {
+      c.fillStyle = '#141032'; c.fillRect(px, py, T, T);
+      const hz = tt(x - 1, y) === 7 || tt(x + 1, y) === 7, vt = tt(x, y - 1) === 7 || tt(x, y + 1) === 7;
+      c.strokeStyle = 'rgba(255,70,220,.5)'; c.lineWidth = 2; c.beginPath();
+      if (hz && !vt) { c.moveTo(px + 10, py + 10); c.lineTo(px + 16, py + 16); c.lineTo(px + 10, py + 22); }
+      else if (vt && !hz) { c.moveTo(px + 10, py + 10); c.lineTo(px + 16, py + 16); c.lineTo(px + 22, py + 10); }
+      c.stroke();
+    } else if (t === 2) {
+      c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(px + 4, py + 6, T, T);
+      c.fillStyle = '#1a2440'; c.fillRect(px, py, T, T);
+      c.fillStyle = '#22305a'; c.fillRect(px + 2, py + 2, T - 4, T - 4);
+      for (let k = 0; k < 3; k++) c.fillStyle = hash2(x, y, 50 + k) < 0.35 ? '#5dff8a' : hash2(x, y, 60 + k) < 0.3 ? '#ff4a8a' : '#2e3e6e', c.fillRect(px + 6 + k * 8, py + 8, 4, 3), c.fillRect(px + 6 + k * 8, py + 18, 4, 3);
+    } else if (t === 4) {
+      c.fillStyle = '#1a0f2e'; c.fillRect(px, py, T, T);
+      const qx = px + T / 2, qy = py + T / 2, rr = 9 + h * 4;
+      poly(c, [qx, qy - rr, qx + rr * .85, qy - rr / 2, qx + rr * .85, qy + rr / 2, qx, qy + rr, qx - rr * .85, qy + rr / 2, qx - rr * .85, qy - rr / 2], '#6a2ab0', 'rgba(220,150,255,.8)', 1.5);
+      poly(c, [qx, qy - rr * .5, qx + rr * .4, qy, qx, qy + rr * .5, qx - rr * .4, qy], '#d79aff');
+    }
+  }
+  // neon outlines where regions meet
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const t = tt(x, y);
+    if (t === 2) edge(x, y, 2, 'rgba(57,230,255,.75)', 2);
+    else if (t === 3) edge(x, y, 3, 'rgba(60,255,140,.5)', 2);
+    else if (t === 7) edge(x, y, 7, 'rgba(255,70,220,.8)', 2);
+    else if (t === 4) edge(x, y, 4, 'rgba(200,120,255,.6)', 1.5);
   }
 }
 function iceChunk(c, x0, y0, x1, y1, tt, cx, cy) {
@@ -2472,6 +2615,7 @@ function render() {
   c.imageSmoothingEnabled = true;
   c.drawImage(FOG, 0, 0, MW, MH, 0, 0, MW * T, MH * T);
   if (ICE && G.storms.length) drawStorms(c, tm);
+  if (CYB && G.sweeps.length) drawSweeps(c, tm);
   // health bars
   const bar = (x, y, w, f, col) => { c.fillStyle = 'rgba(0,0,0,.7)'; c.fillRect(x - w / 2 - 1, y - 1, w + 2, 5); c.fillStyle = col || (f > .6 ? '#4dff7a' : f > .3 ? '#ffd23a' : '#ff4a4a'); c.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 3); };
   for (const e of G.ents) {
@@ -2509,7 +2653,9 @@ let MMB = null, MMS = 0;
 function minimapBase() {
   MMB = document.createElement('canvas'); MMB.width = MW; MMB.height = MH;
   const c = MMB.getContext('2d'), img = c.createImageData(MW, MH);
-  const cols = G.set.planet === 'ice'
+  const cols = G.set.planet === 'cyber'
+    ? [[14, 24, 44], [24, 38, 62], [40, 70, 120], [2, 4, 10], [106, 42, 176], [50, 26, 80], [40, 160, 190], [200, 60, 200]]
+    : G.set.planet === 'ice'
     ? [[201, 214, 226], [143, 154, 164], [125, 150, 178], [30, 78, 114], [40, 80, 70], [236, 242, 248], [180, 220, 240], [142, 194, 224]]
     : G.set.planet === 'volcanic'
     ? [[46, 42, 43], [77, 72, 70], [26, 24, 32], [220, 80, 20], [40, 34, 32], [120, 108, 48], [80, 70, 66], [100, 40, 22]]
@@ -2534,6 +2680,7 @@ function renderMinimap() {
     else c.fillRect(e.x * k - DPR, e.y * k - DPR, 2 * DPR, 2 * DPR);
   }
   const t = G.time;
+  if (CYB) for (const sw of G.sweeps) { c.fillStyle = 'rgba(255,40,90,.4)'; c.fillRect(sw.x * k, sw.y * k, sw.w * k, sw.h * k); }
   if (ICE) for (const s of G.storms) { c.fillStyle = 'rgba(230,240,255,.35)'; c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = DPR; c.beginPath(); c.arc(s.x * k, s.y * k, s.r * k, 0, TAU); c.fill(); c.stroke(); }
   for (const p of G.pings) { if (!isVisibleAt(p.x, p.y) && !EXP[tileOf(p.y) * MW + tileOf(p.x)]) continue; const f = (t - p.t) % 1; c.strokeStyle = 'rgba(255,70,50,' + (1 - f) + ')'; c.lineWidth = 1.5 * DPR; c.beginPath(); c.arc(p.x * k, p.y * k, (3 + f * 8) * DPR, 0, TAU); c.stroke(); }
   const hw = CW / 2 / cam.z, hh = CHh / 2 / cam.z;
@@ -3094,7 +3241,7 @@ function sfx(n, x, y) {
 /* ============================== GAME SETUP ============================== */
 function initState(set, seed) {
   G = {set: Object.assign({}, set), seed, time: 0, nextId: 1, ents: [], byId: new Map(), players: [], sel: [], mode: null, place: null, page: null,
-    proj: [], beams: [], volc: [], bombs: [], storms: [], stormT: 110, parts: [], rings: [], texts: [], decals: [], marks: [], strikes: [], pings: [], resLoad: {}, found: {},
+    proj: [], beams: [], volc: [], bombs: [], storms: [], stormT: 110, sweeps: [], sweepT: 95, parts: [], rings: [], texts: [], decals: [], marks: [], strikes: [], pings: [], resLoad: {}, found: {},
     dragonMax: 0, dragonNext: 0, stats: {mined: 0, trained: 0, built: 0, kills: 0, lost: 0, razed: 0, blost: 0}, obj: 0, fogT: 0, slowT: 0, autoT: 90, alertT: -99, dirty: false, paused: false, over: false, ruins: [], clusters: []};
 }
 function newGame(set) {
@@ -3129,7 +3276,7 @@ function newGame(set) {
     if (i === 0) { cam.x = hq.x; cam.y = hq.y; cam.z = 1; }
   });
   startPlaying();
-  toast(set.planet === 'desert' ? 'Commander, we have landed on a desert world. Stay off the open dunes: sand dragons hunt there!' : set.planet === 'ice' ? 'Commander, we have landed on an ice world. Lake ice is fast, deep snow is slow, and watch the skies for blizzards!' : set.planet === 'volcanic' ? 'Commander, we have landed on a volcanic world. Avoid glowing ground and watch for eruptions!' : 'Commander, we have landed. Build your base and prepare for war!', 'good');
+  toast(set.planet === 'desert' ? 'Commander, we have landed on a desert world. Stay off the open dunes: sand dragons hunt there!' : set.planet === 'cyber' ? 'Commander, we have landed on a cyber world. Ride the neon data highways and dodge the firewall sweeps!' : set.planet === 'ice' ? 'Commander, we have landed on an ice world. Lake ice is fast, deep snow is slow, and watch the skies for blizzards!' : set.planet === 'volcanic' ? 'Commander, we have landed on a volcanic world. Avoid glowing ground and watch for eruptions!' : 'Commander, we have landed. Build your base and prepare for war!', 'good');
 }
 function startPlaying() {
   $('menu').classList.add('hidden'); $('over').classList.add('hidden'); $('pause').classList.add('hidden');
