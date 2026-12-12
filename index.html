@@ -137,6 +137,31 @@ button{font:inherit;color:inherit;cursor:pointer}
 .help b{color:#7ff0ff}
 .ovbox{width:100%;max-width:420px;padding:16px;border:1px solid var(--cy2);border-radius:14px;background:rgba(4,10,20,.95)}
 #pause,#over,#helpOv{background:rgba(0,0,0,.6)}
+#slots{z-index:30;background:rgba(0,0,0,.8);align-items:flex-start}
+#slots .ovbox{margin:auto;background:#040a14;max-width:460px}
+@media (orientation:landscape) and (max-height:520px){
+  #slots .ovbox{max-width:760px;padding:10px 12px}
+  #slots .big{font-size:20px!important}
+  #sSub{display:none}
+  #sList{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+  #sList .slot{margin:5px 0;min-height:58px;padding:6px}
+  #sList .slot img,#sList .slot .st{width:48px;height:48px}
+  #sBack{min-height:42px;margin:6px 0 0}
+}
+.slot{display:flex;align-items:center;gap:10px;margin:8px 0;padding:8px;border:1px solid var(--cy2);border-radius:11px;background:linear-gradient(#0f2236,#08121e);min-height:66px;text-align:left;touch-action:manipulation}
+.slot:active{background:linear-gradient(#1b3d5e,#0f2840)}
+.slot img,.slot .st{width:58px;height:58px;border-radius:6px;flex:none;border:1px solid rgba(57,230,255,.3);image-rendering:pixelated}
+.slot .st{display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:24px}
+.slot .si{flex:1;min-width:0}
+.slot .sn{font-weight:800;font-size:14px;letter-spacing:1px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot .sd{font-size:12px;color:#9fc4d4;line-height:1.35}
+.slot .sw{font-size:12px;color:#ffc24a;font-weight:700}
+.slot.empty .sn{color:var(--dim)}
+.slot.arm{border-color:#ffc24a;box-shadow:inset 0 0 12px rgba(255,194,74,.3)}
+.slot.dis{opacity:.4}
+.slot .sx{width:42px;height:42px;border-radius:9px;border:1px solid rgba(255,90,90,.5);background:rgba(0,0,0,.2);color:#ff8a8a;font-size:15px;font-weight:800;flex:none}
+.slot .sx.arm{background:rgba(255,60,60,.3);color:#fff;font-size:11px}
+.ssub{text-align:center;font-size:12px;color:var(--dim);letter-spacing:1px;margin:2px 0 4px}
 .big{font-size:38px;font-weight:900;text-align:center;letter-spacing:4px}
 .stats{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14px;margin:10px 0}
 </style>
@@ -176,6 +201,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="subt">GALACTIC DOMINION</div>
     <button class="mbtn go hidden" id="mContinue">Continue Campaign</button>
     <button class="mbtn" id="mNew">New Game</button>
+    <button class="mbtn alt hidden" id="mLoad">Load Game</button>
     <button class="mbtn alt" id="mHelp">How to Play</button>
   </div>
   <div class="mbox hidden" id="mSetup">
@@ -203,11 +229,20 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="big" style="font-size:28px">PAUSED</div>
     <button class="mbtn" id="pResume">Resume</button>
     <button class="mbtn alt" id="pSave">Save Game</button>
-    <button class="mbtn alt" id="pLoad">Load Last Save</button>
+    <button class="mbtn alt" id="pLoad">Load Game</button>
     <button class="mbtn alt" id="pLayout">Layout: Auto</button>
     <button class="mbtn alt" id="pSound">Sound: On</button>
     <button class="mbtn alt" id="pHelp">How to Play</button>
     <button class="mbtn alt" id="pQuit" style="border-color:rgba(255,90,90,.6)">Quit to Main Menu</button>
+  </div>
+</div>
+
+<div id="slots" class="ov hidden">
+  <div class="ovbox">
+    <div class="big" id="sTitle" style="font-size:26px">SAVE GAME</div>
+    <div class="ssub" id="sSub"></div>
+    <div id="sList"></div>
+    <button class="mbtn alt" id="sBack">Back</button>
   </div>
 </div>
 
@@ -223,6 +258,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <p><b>Lab &amp; upgrades:</b> every civilization's lab building unlocks its elite unit and special ability, and researches <b>Weapons</b> (+10% damage) and <b>Armor</b> (+1) upgrades, three levels each.</p>
     <p><b>Eight civilizations:</b> Humans, Aliens, Robots, Crystallans (energy shields), Drakon (berserker beasts), Phantom (phase shift and cloaked Rift Stalkers, revealed only up close), Ecliptic (few, very strong elite units and orbital strikes) and the Corruption.</p>
     <p><b>The Corruption:</b> its Core, Infection Spires and Extractors spread purple infection. Its other structures must be placed on infection and stop working if the infection under them dies. Corruption troops heal and move faster on it, and no one else can build there. Destroy the structures to make it recede.</p>
+    <p><b>Saving:</b> open the ☰ menu and choose Save Game to keep up to five games in separate slots. The game also autosaves every 90 seconds and when you quit. Load Game (☰ menu or main menu) lists every save with its map, civilization, level and play time.</p>
     <p><b>Win:</b> destroy every rival command center. <b>Lose:</b> if all of your command centers fall.</p>
     <button class="mbtn" id="hClose">Got it</button>
   </div>
@@ -3395,7 +3431,7 @@ function gameOver(win) {
   $('oNew').classList.toggle('go', !next); $('oNew').classList.toggle('alt', !!next);
   $('oNew').textContent = win || !lv ? 'New Game' : 'Retry Level ' + lv;
   $('over').classList.remove('hidden');
-  localStorage.removeItem('sw_save');
+  deleteSlot('sw_save');
   sfx(win ? 'build' : 'alert');
 }
 
@@ -3695,18 +3731,44 @@ window.addEventListener('orientationchange', () => setTimeout(applyLayout, 250))
 /* ============================== SAVE / LOAD ============================== */
 function encodeExp() { let s = ''; for (let i = 0; i < EXP.length; i += 8) { let b = 0; for (let k = 0; k < 8; k++) if (EXP[i + k]) b |= 1 << k; s += String.fromCharCode(b + 256); } return s; }
 function decodeExp(s) { EXP = new Uint8Array(MW * MH); for (let i = 0; i < s.length; i++) { const b = s.charCodeAt(i) - 256; for (let k = 0; k < 8; k++) if (b & (1 << k) && i * 8 + k < EXP.length) EXP[i * 8 + k] = 1; } }
-function saveGame(silent) {
-  if (!G || G.over) return;
+// Save slots: the autosave (every 90 s and on quit) plus five manual slots. Each has a small "_m" meta record for the list.
+const SLOTS = ['sw_save', 'sw_slot1', 'sw_slot2', 'sw_slot3', 'sw_slot4', 'sw_slot5'];
+const slotName = k => k === 'sw_save' ? 'Autosave' : 'Slot ' + k.slice(7);
+function saveThumb() {
+  try {
+    const n = 96, cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d'), k = n / (MW * T);
+    c.imageSmoothingEnabled = false; c.drawImage(MMB, 0, 0, n, n); if (G.hasCreep) c.drawImage(CREEPCV, 0, 0, n, n);
+    c.imageSmoothingEnabled = true; c.globalAlpha = 0.6; c.drawImage(FOG, 0, 0, n, n); c.globalAlpha = 1;
+    for (const e of G.ents) { if (e.dead || e.k !== 'b' || (e.owner !== 0 && !e.seen)) continue; const w = Math.max(2.5, e.sz * T * k); c.fillStyle = TEAM[e.owner]; c.fillRect(e.x * k - w / 2, e.y * k - w / 2, w, w); }
+    return cv.toDataURL('image/jpeg', 0.75);
+  } catch (e) { return ''; }
+}
+function slotMeta(key) {
+  try {
+    const m = localStorage.getItem(key + '_m'); if (m) return JSON.parse(m);
+    const raw = localStorage.getItem(key); if (!raw) return null; // older save without a meta record
+    const d = JSON.parse(raw); return {race: d.set.race, planet: d.set.planet, level: d.set.level, map: d.set.map, time: d.time, at: 0, thumb: ''};
+  } catch (e) { return null; }
+}
+function deleteSlot(key) { try { localStorage.removeItem(key); localStorage.removeItem(key + '_m'); } catch (e) {} }
+function latestSlot() { let best = null, bt = -1; for (const k of SLOTS) { const m = slotMeta(k); if (m && (m.at || 0) > bt) { bt = m.at || 0; best = k; } } return best; }
+function saveGame(silent, key) {
+  if (!G || G.over) return false;
+  key = key || 'sw_save';
   try {
     const ents = G.ents.filter(e => !e.dead).map(e => Object.assign({}, e));
     const data = {v: 1, set: G.set, seed: G.seed, time: G.time, nextId: G.nextId, players: G.players, ents, exp: encodeExp(), ruins: G.ruins, clusters: G.clusters, obj: G.obj, stats: G.stats, found: G.found, dragonMax: G.dragonMax, dragonNext: G.dragonNext, cam: {x: cam.x, y: cam.y, z: cam.z}};
-    localStorage.setItem('sw_save', JSON.stringify(data));
-    if (!silent) toast('Game saved', 'good');
-  } catch (err) { if (!silent) toast('Save failed: storage unavailable', 'bad'); }
+    const meta = {race: G.set.race, planet: G.set.planet, level: G.set.level, map: G.set.map, time: G.time, at: Date.now(), thumb: saveThumb()};
+    localStorage.setItem(key, JSON.stringify(data));
+    try { localStorage.setItem(key + '_m', JSON.stringify(meta)); } catch (e) { meta.thumb = ''; localStorage.setItem(key + '_m', JSON.stringify(meta)); }
+    if (!silent) toast('Game saved to ' + slotName(key), 'good');
+    return true;
+  } catch (err) { if (!silent) toast('Save failed: storage is full. Delete an old save.', 'bad'); return false; }
 }
-function hasSave() { try { return !!localStorage.getItem('sw_save'); } catch (e) { return false; } }
-function loadGame() {
-  let data; try { data = JSON.parse(localStorage.getItem('sw_save')); } catch (e) { data = null; }
+function hasSave() { return SLOTS.some(k => { try { return !!localStorage.getItem(k); } catch (e) { return false; } }); }
+function loadGame(key) {
+  key = key || latestSlot() || 'sw_save';
+  let data; try { data = JSON.parse(localStorage.getItem(key)); } catch (e) { data = null; }
   if (!data || data.v !== 1) { toast('No saved game found', 'bad'); return false; }
   const lmap = genMap(data.seed, MAPS[data.set.map], data.set.enemies + 1, data.set.planet);
   EXP = null;
@@ -3723,7 +3785,8 @@ function loadGame() {
   G.nextId = data.nextId;
   Object.assign(cam, data.cam);
   creepInit(); startPlaying();
-  toast('Game loaded', 'good');
+  $('slots').classList.add('hidden');
+  toast(slotName(key) + ' loaded', 'good');
   return true;
 }
 
@@ -3852,8 +3915,43 @@ $('mContinue').addEventListener('click', () => { audioUnlock(); loadGame(); });
 $('mHelp').addEventListener('click', () => $('helpOv').classList.remove('hidden'));
 $('hClose').addEventListener('click', () => $('helpOv').classList.add('hidden'));
 $('pResume').addEventListener('click', () => { $('pause').classList.add('hidden'); G.paused = false; });
-$('pSave').addEventListener('click', () => { saveGame(false); $('pause').classList.add('hidden'); G.paused = false; });
-$('pLoad').addEventListener('click', () => { if (hasSave()) loadGame(); else toast('No saved game found', 'bad'); });
+$('pSave').addEventListener('click', () => openSlots('save'));
+$('pLoad').addEventListener('click', () => { if (hasSave()) openSlots('load'); else toast('No saved game found', 'bad'); });
+$('mLoad').addEventListener('click', () => { audioUnlock(); openSlots('load'); });
+/* ---- save slot menu ---- */
+const SLOTUI = {mode: 'save', arm: null, del: null};
+function openSlots(mode) { SLOTUI.mode = mode; SLOTUI.arm = SLOTUI.del = null; renderSlots(); $('slots').classList.remove('hidden'); }
+function fmtWhen(t) { if (!t) return 'Older save'; const d = new Date(t); return 'Saved ' + d.toLocaleDateString([], {month: 'short', day: 'numeric'}) + ', ' + d.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}); }
+function renderSlots() {
+  const save = SLOTUI.mode === 'save';
+  $('sTitle').textContent = save ? 'SAVE GAME' : 'LOAD GAME';
+  $('sSub').textContent = save ? 'Choose a slot. Your game also autosaves every 90 seconds.' : 'Choose a saved game to continue.';
+  let h = '';
+  for (const k of save ? SLOTS.slice(1) : SLOTS) {
+    const m = slotMeta(k), arm = SLOTUI.arm === k, del = SLOTUI.del === k;
+    const R = m && RACES[m.race], P = m && m.planet ? m.planet[0].toUpperCase() + m.planet.slice(1) : '';
+    h += '<div class="slot' + (m ? '' : ' empty') + (arm ? ' arm' : '') + (!m && !save ? ' dis' : '') + '" data-s="' + k + '">' +
+      (m && m.thumb ? '<img src="' + m.thumb + '">' : '<div class="st">' + (m ? (R ? R.ab.g : '?') : save ? '+' : '–') + '</div>') +
+      '<div class="si"><div class="sn">' + slotName(k) + (m ? ' · ' + (R ? R.name : m.race) : ' · Empty') + '</div>' +
+      (m ? '<div class="sd">' + P + ' · ' + (m.level ? 'Level ' + m.level : 'Skirmish') + ' · ' + fmtTime(m.time || 0) + ' played</div><div class="sd">' + fmtWhen(m.at) + '</div>' : '<div class="sd">' + (save ? 'Tap to save here' : 'No game saved') + '</div>') +
+      (arm ? '<div class="sw">Tap again to overwrite</div>' : '') + '</div>' +
+      (m ? '<button class="sx' + (del ? ' arm' : '') + '" data-del="' + k + '">' + (del ? 'DELETE' : '✕') + '</button>' : '') + '</div>';
+  }
+  $('sList').innerHTML = h;
+}
+$('sList').addEventListener('click', e => {
+  const d = e.target.closest('[data-del]');
+  if (d) { const k = d.dataset.del; if (SLOTUI.del === k) { deleteSlot(k); SLOTUI.del = null; toast(slotName(k) + ' deleted'); refreshMenuSaves(); } else { SLOTUI.del = k; SLOTUI.arm = null; } sfx('click'); renderSlots(); return; }
+  const row = e.target.closest('[data-s]'); if (!row) return;
+  const k = row.dataset.s, has = !!slotMeta(k); SLOTUI.del = null;
+  if (SLOTUI.mode === 'save') {
+    if (has && SLOTUI.arm !== k) { SLOTUI.arm = k; sfx('click'); renderSlots(); return; }
+    if (saveGame(false, k)) { $('slots').classList.add('hidden'); $('pause').classList.add('hidden'); G.paused = false; sfx('ready'); }
+    else renderSlots();
+  } else if (has) { audioUnlock(); if (!loadGame(k)) renderSlots(); }
+});
+$('sBack').addEventListener('click', () => { $('slots').classList.add('hidden'); if (G) refreshPauseLabels(); else refreshMenuSaves(); });
+function refreshMenuSaves() { const any = hasSave(); $('mContinue').classList.toggle('hidden', !any); $('mLoad').classList.toggle('hidden', !any); }
 $('pLayout').addEventListener('click', () => { const ks = ['auto', 'portrait', 'landscape']; PREF.layout = ks[(ks.indexOf(PREF.layout) + 1) % 3]; savePrefs(); applyLayout(); refreshPauseLabels(); uiDirty(); });
 $('pSound').addEventListener('click', () => { PREF.sound = !PREF.sound; savePrefs(); refreshPauseLabels(); });
 $('pHelp').addEventListener('click', () => $('helpOv').classList.remove('hidden'));
@@ -3865,7 +3963,7 @@ function refreshPauseLabels() { $('pLayout').textContent = 'Layout: ' + PREF.lay
 function showMenu() {
   $('pause').classList.add('hidden'); $('over').classList.add('hidden'); $('menu').classList.remove('hidden');
   $('mMain').classList.remove('hidden'); $('mSetup').classList.add('hidden');
-  $('mContinue').classList.toggle('hidden', !hasSave());
+  refreshMenuSaves();
   menuAnim = true;
 }
 // animated menu background: starfield + alien planet
