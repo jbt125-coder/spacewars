@@ -995,7 +995,7 @@ function orderUnits(units, type, x, y, ent) {
     const st = US(u);
     if (type === 'attack' && ent) { u.o = {t: 'attack', id: ent.id}; u.path = null; return; }
     if (type === 'mine' && st.worker && ent) { u.o = {t: 'mine', rid: ent.id, kind: ent.kind, ph: u.carry ? 'back' : 'go', tm: 0, tries: 0}; u.path = null; return; }
-    if (type === 'build' && st.worker && ent) { u.o = {t: 'build', bid: ent.id}; u.path = null; return; }
+    if (type === 'build' && st.worker && ent) { u.o = {t: 'build', bid: ent.id, rep: ent.built ? 1 : 0}; u.path = null; u.idleT = 0; return; }
     if (type === 'hold') { u.o = {t: 'hold'}; u.path = null; return; }
     const gx = x + offs[i][0], gy = y + offs[i][1];
     if (type === 'patrol') { u.o = {t: 'patrol', ax: u.x, ay: u.y, x: gx, y: gy, tid: 0}; setPath(u, gx, gy); return; }
@@ -1408,7 +1408,8 @@ function mineStep(u, st, dt, spd) {
 }
 function buildStep(u, st, dt, spd) {
   const b = get(u.o.bid);
-  if (!b || b.dead || b.built) {
+  if (!b || b.dead || (b.built && b.hp >= BS(b).hp)) {
+    if (b && !b.dead && u.o.rep && u.owner === 0) { toast(BS(b).name + ' repaired', 'good'); sfx('ready'); }
     u.o = {t: 'idle'}; u.path = null;
     if (u.owner === 0) { staffSites(0); if (isBuilding(u)) return; }
     if (!autoMine(u)) u.o = {t: 'idle'};
@@ -1417,6 +1418,11 @@ function buildStep(u, st, dt, spd) {
   if (edgeDist(u.x, u.y, b) <= u.r + 22) {
     u.path = null; u.ang = angLerp(u.ang, Math.atan2(b.y - u.y, b.x - u.x), dt * 8); u.anim += dt * 25;
     const bst = BS(b);
+    if (b.built) { // repair: free, restores the full health in about the building's build time
+      b.hp = Math.min(bst.hp, b.hp + bst.hp * dt / bst.time);
+      if (Math.random() < dt * 5 && inView(b.x, b.y)) spark(b.x + rnd(-1, 1) * b.sz * 12, b.y + rnd(-1, 1) * b.sz * 12, '#ffd25a', 3);
+      return;
+    }
     b.prog += dt * (G.set.tut ? 3 : 1) / bst.time; b.hp = Math.min(bst.hp, b.hp + bst.hp * 0.9 * dt / bst.time);
     if (Math.random() < dt * 5 && inView(b.x, b.y)) spark(b.x + rnd(-1, 1) * b.sz * 12, b.y + rnd(-1, 1) * b.sz * 12, RACES[b.race].col.l, 3);
     if (b.prog >= 1) completeBuilding(b);
@@ -1745,6 +1751,11 @@ function aiTick(p) {
     if (best) orderUnits([w], 'mine', best.x, best.y, best);
   }
   // unfinished sites with no builder
+  // repair a damaged structure once the fighting around it has stopped
+  if (Math.random() < 0.3) {
+    const hurt = mine.find(e => e.k === 'b' && e.built && e.hp < BS(e).hp * 0.7 && G.time - (e.hitT || 0) > 10 && !workers.some(w => w.o.t === 'build' && w.o.bid === e.id));
+    if (hurt) { const w = aiBuilder(workers, hurt.x, hurt.y); if (w) { w.o = {t: 'build', bid: hurt.id, rep: 1}; w.path = null; } }
+  }
   for (const s of sites) if (!workers.some(w => w.o.t === 'build' && w.o.bid === s.id)) { const w = aiBuilder(workers, s.x, s.y); if (w) { w.o = {t: 'build', bid: s.id}; w.path = null; } }
   const hqs = mine.filter(e => e.k === 'b' && e.type === 'hq' && e.built);
   // workers
@@ -3899,8 +3910,9 @@ function tap(wx, wy) {
   const h = pick(wx, wy), now = performance.now();
   const dbl = now - INP.lastTap.t < 380 && dist(wx, wy, INP.lastTap.x, INP.lastTap.y) < 45 / cam.z;
   if (h && h.owner === 0 && h.k !== 'r') {
-    if (h.k === 'b' && !h.built && us.some(u => US(u).worker)) { orderUnits(us.filter(u => US(u).worker), 'build', h.x, h.y, h); G.marks.push({x: h.x, y: h.y, t: 0.7, c: '#5dff8a'}); sfx('ack'); return; }
-    if (h.k === 'b' && h.built && BS(h).depot && us.length && us.every(u => US(u).worker && u.carry)) { us.forEach(u => { u.o = {t: 'mine', rid: 0, kind: u.ck, ph: 'back', tm: 0, tries: 0}; u.path = null; }); sfx('ack'); return; }
+    if (h.k === 'b' && !h.built && us.some(u => US(u).worker)) { orderUnits(us.filter(u => US(u).worker), 'build', h.x, h.y, h); G.marks.push({x: h.x, y: h.y, t: 0.7, c: '#5dff8a'}); toast('Resuming construction of ' + BS(h).name); sfx('ack'); return; }
+    if (h.k === 'b' && h.built && BS(h).depot && us.length && us.every(u => US(u).worker && u.carry) && h.hp >= BS(h).hp) { us.forEach(u => { u.o = {t: 'mine', rid: 0, kind: u.ck, ph: 'back', tm: 0, tries: 0}; u.path = null; }); sfx('ack'); return; }
+    if (h.k === 'b' && h.built && h.hp < BS(h).hp && us.some(u => US(u).worker)) { orderUnits(us.filter(u => US(u).worker), 'build', h.x, h.y, h); G.marks.push({x: h.x, y: h.y, t: 0.7, c: '#ffd25a'}); toast('Repairing ' + BS(h).name); sfx('ack'); return; }
     if (h.k === 'u' && dbl) selectArea(wx, wy);
     else { setSel([h.id]); sfx('sel'); }
     INP.lastTap = {t: now, x: wx, y: wy, own: 1};
