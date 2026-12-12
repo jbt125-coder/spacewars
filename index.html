@@ -306,6 +306,8 @@ button{font:inherit;color:inherit;cursor:pointer}
     <p><b>Command:</b> with units selected, tap the ground to move, tap an enemy to attack, or tap minerals/crystals with workers to harvest. Use <b>Attack</b> to attack-move and <b>Patrol</b> to guard a route.</p>
     <p><b>Economy:</b> workers carry minerals and energy crystals back to your main base or a depot. Power buildings raise your population cap and generate energy. Resource fields run out, so expand.</p>
     <p><b>Build:</b> tap <b>Build</b>, choose a structure, tap the map to position it, then <b>Confirm</b>. A worker walks over and builds it. Buildings must be inside your territory (near your buildings); depots and new bases can go anywhere you've explored. Select a finished building and tap <b>Sell</b> twice to remove it for half its cost (less if it is damaged); your last command center can't be sold. With workers selected, tap a damaged building to repair it for free.</p>
+    <p><b>Scouts:</b> Aliens, Crystallans, Drakon, Phantom and the Corruption can train a tiny flying scout at their main base. It's fast, cheap and quick to build but dies easily: send it to find rival clans. Phantom and Crystallans can research <b>Cloaking</b> at their laboratory so their scouts stay hidden unless an enemy is right next to them.</p>
+    <p><b>Death Spores (Zyrak Swarm):</b> research it at the <b>Hive Core</b>. When a Zyrak unit dies it bursts into a short spore cloud: enemies inside are stunned, and Zyrak inside can't be targeted, so the rest can escape. More deaths in the same place make the cloud bigger and last longer.</p>
     <p><b>Battleships:</b> Humans, Robots and the Ecliptic can upgrade their air building (select it, tap <b>Battleship Upgrade</b>). The refit takes four times as long as building a flyer and the building builds nothing meanwhile, but afterwards it can also build a huge capital ship: the Battlecruiser, Iron Dreadnought or Sun Dreadnought.</p>
     <p><b>Repair units:</b> with workers selected, tap one of your damaged units. The workers follow it and patch it up, twice as fast as training a new one. A full repair costs the same as training the unit, paid as its health comes back.</p>
     <p><b>Desert World:</b> build on rock plateaus; open dunes can't hold structures. <b>Sand dragons</b> burrow under the dunes and hunt ground units on the sand. Watch for the red warning ring and run! Flyers and units on rock are safe. A surfaced dragon can be killed for a big mineral bounty.</p>
@@ -413,7 +415,8 @@ const RACES = {
       u2: {name: 'Acid Spitter', hp: 58, armor: 0, dmg: 10, range: 165, cd: 1.1, speed: 70, sight: 8, cost: [65, 0], time: 15, sup: 1, r: 8, proj: 'acid', hitsAir: 1, desc: 'Ranged acid attacker. Hits air.'},
       u3: {name: 'Stalker', hp: 115, armor: 1, dmg: 14, range: 16, cd: 0.8, speed: 122, sight: 9, cost: [90, 20], time: 18, sup: 2, r: 10, proj: 'melee', desc: 'Fast hunting creature.'},
       u4: {name: 'Ravager', hp: 340, armor: 4, dmg: 30, range: 22, cd: 1.4, speed: 52, sight: 8, cost: [175, 75], time: 32, sup: 4, r: 16, proj: 'melee', splash: 26, vsB: 1.5, desc: 'Huge armored monster. Crushes groups.'},
-      u5: {name: 'Flying Wraith', hp: 92, armor: 0, dmg: 11, range: 110, cd: 0.8, speed: 142, sight: 9, cost: [110, 50], time: 20, sup: 2, r: 11, proj: 'acid', air: 1, hitsAir: 1, desc: 'Fast flyer. Crosses any terrain.'}
+      u5: {name: 'Flying Wraith', hp: 92, armor: 0, dmg: 11, range: 110, cd: 0.8, speed: 142, sight: 9, cost: [110, 50], time: 20, sup: 2, r: 11, proj: 'acid', air: 1, hitsAir: 1, desc: 'Fast flyer. Crosses any terrain.'},
+      sc: {name: 'Spore Scout', hp: 32, armor: 0, dmg: 3, range: 90, cd: 1.0, speed: 180, sight: 13, cost: [35, 0], time: 7, sup: 1, r: 6, proj: 'acid', air: 1, scout: 1, desc: 'Tiny flying scout. Fast and cheap, but dies easily.'}
     }
   },
   robot: {
@@ -450,7 +453,8 @@ const RACES = {
       u2: {name: 'Prism Archer', hp: 55, armor: 0, dmg: 13, range: 225, cd: 1.3, speed: 58, sight: 10, cost: [80, 25], time: 18, sup: 2, r: 8, proj: 'laser', hitsAir: 1, desc: 'Fragile long-range energy archer.'},
       u3: {name: 'Crystal Golem', hp: 330, armor: 4, dmg: 18, range: 18, cd: 1.2, speed: 46, sight: 8, cost: [150, 25], time: 28, sup: 3, r: 14, proj: 'melee', splash: 18, vsB: 1.2, desc: 'Heavy armored crystal brute.'},
       u4: {name: 'Colossus', hp: 640, armor: 5, dmg: 46, range: 205, cd: 2.0, speed: 34, sight: 10, cost: [275, 175], time: 44, sup: 6, r: 18, proj: 'laser', splash: 30, vsB: 1.4, hitsAir: 1, desc: 'Towering prism giant. Beam splashes groups.'},
-      u5: {name: 'Prism Flyer', hp: 100, armor: 1, dmg: 12, range: 140, cd: 0.9, speed: 104, sight: 9, cost: [120, 75], time: 22, sup: 2, r: 11, proj: 'laser', air: 1, hitsAir: 1, desc: 'Floating energy attacker.'}
+      u5: {name: 'Prism Flyer', hp: 100, armor: 1, dmg: 12, range: 140, cd: 0.9, speed: 104, sight: 9, cost: [120, 75], time: 22, sup: 2, r: 11, proj: 'laser', air: 1, hitsAir: 1, desc: 'Floating energy attacker.'},
+      sc: {name: 'Prism Wisp', hp: 35, armor: 0, dmg: 3, range: 90, cd: 1.0, speed: 170, sight: 14, cost: [40, 0], time: 8, sup: 1, r: 6, proj: 'laser', air: 1, scout: 1, desc: 'Floating crystal scout. Research Cloaking at the Prism Laboratory to hide it.'}
     }
   },
   drakon: {
@@ -468,7 +472,8 @@ const RACES = {
       u2: {name: 'Lizard Soldier', hp: 65, armor: 1, dmg: 8, range: 145, cd: 0.8, speed: 66, sight: 8, cost: [60, 0], time: 13, sup: 1, r: 8, proj: 'orb', hitsAir: 1, desc: 'Basic ranged infantry. Hits air.'},
       u3: {name: 'Battle Brute', hp: 270, armor: 3, dmg: 20, range: 18, cd: 1.1, speed: 58, sight: 8, cost: [125, 25], time: 24, sup: 3, r: 13, proj: 'melee', splash: 16, desc: 'Heavy armored reptilian warrior.'},
       u4: {name: 'Tyrant Beast', hp: 720, armor: 4, dmg: 40, range: 26, cd: 1.3, speed: 50, sight: 9, cost: [260, 120], time: 42, sup: 6, r: 20, proj: 'melee', splash: 34, vsB: 1.6, desc: 'Massive beast that tramples armies and walls.'},
-      u5: {name: 'Dragon Flyer', hp: 135, armor: 1, dmg: 15, range: 120, cd: 1.0, speed: 120, sight: 9, cost: [130, 60], time: 22, sup: 3, r: 13, proj: 'orb', splash: 16, air: 1, hitsAir: 1, desc: 'Fire-breathing flying creature.'}
+      u5: {name: 'Dragon Flyer', hp: 135, armor: 1, dmg: 15, range: 120, cd: 1.0, speed: 120, sight: 9, cost: [130, 60], time: 22, sup: 3, r: 13, proj: 'orb', splash: 16, air: 1, hitsAir: 1, desc: 'Fire-breathing flying creature.'},
+      sc: {name: 'Sky Hawkling', hp: 38, armor: 0, dmg: 4, range: 80, cd: 1.0, speed: 185, sight: 13, cost: [35, 0], time: 7, sup: 1, r: 6, proj: 'melee', air: 1, scout: 1, desc: 'Young flying drake that scouts ahead. Fast and cheap, but fragile.'}
     }
   },
   phantom: {
@@ -486,7 +491,8 @@ const RACES = {
       u2: {name: 'Phase Hunter', hp: 82, armor: 1, dmg: 10, range: 140, cd: 0.85, speed: 92, sight: 9, cost: [70, 15], time: 15, sup: 2, r: 9, proj: 'laser', hitsAir: 1, desc: 'Mobile energy warrior. Hits air.'},
       u3: {name: 'Rift Stalker', hp: 95, armor: 0, dmg: 22, range: 22, cd: 1.0, speed: 118, sight: 9, cost: [110, 50], time: 22, sup: 2, r: 9, proj: 'melee', vsB: 1.2, cloak: 1, desc: 'Permanently cloaked. Only seen up close.'},
       u4: {name: 'Specter Giant', hp: 480, armor: 3, dmg: 34, range: 170, cd: 1.5, speed: 52, sight: 10, cost: [225, 125], time: 38, sup: 5, r: 17, proj: 'laser', splash: 24, hitsAir: 1, desc: 'Heavy energy warrior. Hits air.'},
-      u5: {name: 'Void Wraith', hp: 125, armor: 1, dmg: 18, range: 150, cd: 1.1, speed: 132, sight: 10, cost: [140, 90], time: 24, sup: 3, r: 12, proj: 'laser', vsB: 1.2, air: 1, hitsAir: 1, desc: 'Fast advanced flying attacker.'}
+      u5: {name: 'Void Wraith', hp: 125, armor: 1, dmg: 18, range: 150, cd: 1.1, speed: 132, sight: 10, cost: [140, 90], time: 24, sup: 3, r: 12, proj: 'laser', vsB: 1.2, air: 1, hitsAir: 1, desc: 'Fast advanced flying attacker.'},
+      sc: {name: 'Shade Eye', hp: 30, armor: 0, dmg: 3, range: 90, cd: 1.0, speed: 190, sight: 14, cost: [35, 10], time: 7, sup: 1, r: 6, proj: 'laser', air: 1, scout: 1, desc: 'Drifting spectral eye. Research Cloaking at the Rift Laboratory to hide it.'}
     }
   },
   ecliptic: {
@@ -523,7 +529,8 @@ const RACES = {
       u2: {name: 'Infected Soldier', hp: 62, armor: 0, dmg: 9, range: 150, cd: 0.95, speed: 64, sight: 8, cost: [55, 0], time: 13, sup: 1, r: 8, proj: 'orb', hitsAir: 1, desc: 'Ranged infected trooper. Hits air.'},
       u3: {name: 'Mutation Beast', hp: 245, armor: 2, dmg: 19, range: 18, cd: 0.9, speed: 82, sight: 8, cost: [120, 30], time: 22, sup: 3, r: 13, proj: 'melee', desc: 'Fast heavy biological attacker.'},
       u4: {name: 'Abomination', hp: 840, armor: 4, dmg: 42, range: 26, cd: 1.4, speed: 40, sight: 9, cost: [275, 140], time: 46, sup: 7, r: 21, proj: 'melee', splash: 36, vsB: 1.5, desc: 'Massive late-game monster.'},
-      u5: {name: 'Tentacle Horror', hp: 430, armor: 3, dmg: 24, range: 85, cd: 1.1, speed: 44, sight: 9, cost: [200, 100], time: 36, sup: 4, r: 16, proj: 'melee', splash: 20, hitsAir: 1, desc: 'Lashes ground and air with long tentacles.'}
+      u5: {name: 'Tentacle Horror', hp: 430, armor: 3, dmg: 24, range: 85, cd: 1.1, speed: 44, sight: 9, cost: [200, 100], time: 36, sup: 4, r: 16, proj: 'melee', splash: 20, hitsAir: 1, desc: 'Lashes ground and air with long tentacles.'},
+      sc: {name: 'Watcher Eye', hp: 34, armor: 0, dmg: 3, range: 90, cd: 1.0, speed: 170, sight: 13, cost: [35, 0], time: 7, sup: 1, r: 6, proj: 'acid', air: 1, scout: 1, desc: 'Floating eyeball that spies on rivals. Fast and cheap, but fragile.'}
     }
   }
 
@@ -1170,6 +1177,7 @@ function resQueueTick(b) {
 function hasBuilt(owner, type) { return G.ents.some(e => e.k === 'b' && !e.dead && e.owner === owner && e.type === type && e.built); }
 function canTrain(b, utype) {
   const p = G.players[b.owner], st = RACES[b.race].units[utype];
+  if (!st || !trainsOf(b).includes(utype)) return 'Cannot train that here';
   if (!b.built) return 'Still under construction';
   if (st.req && !hasBuilt(b.owner, st.req)) return 'Requires ' + RACES[b.race].bn[st.req];
   if (st.ship && !b.bship) return 'Needs the Battleship upgrade';
@@ -1179,11 +1187,31 @@ function canTrain(b, utype) {
   if (p.en < st.cost[1]) return 'Not enough energy';
   return '';
 }
+// One-off technologies researched at a building (paid up front, run alongside production).
+const TECHS = {
+  cloak: {name: 'Cloaking', g: '◌', at: 'lab', races: ['phantom', 'crystal'], cost: [100, 100], time: 45, desc: 'Scouts are permanently cloaked: enemies only see them up close or right after they fire.'},
+  spore: {name: 'Death Spores', g: '☁', at: 'hq', races: ['alien'], cost: [150, 100], time: 60, desc: 'Dying Zyrak burst into a spore cloud that stuns enemies and hides your units inside. Clouds from several deaths merge into a bigger, longer cloud.'},
+};
+const hasTech = (o, k) => { const p = G.players[o]; return !!(p && p.tech && p.tech[k]); };
+const techsAt = b => Object.keys(TECHS).filter(k => TECHS[k].at === b.type && TECHS[k].races.includes(b.race));
+const techBusy = (o, k) => G.ents.some(e => e.k === 'b' && !e.dead && e.owner === o && e.tres && e.tres.k === k);
+function startTech(b, k) {
+  const p = G.players[b.owner], T0 = TECHS[k];
+  if (!b.built) return 'Still under construction';
+  if (hasTech(b.owner, k)) return 'Already researched';
+  if (b.tres || techBusy(b.owner, k)) return 'Already researching';
+  if (p.min < T0.cost[0]) return 'Not enough minerals';
+  if (p.en < T0.cost[1]) return 'Not enough energy';
+  p.min -= T0.cost[0]; p.en -= T0.cost[1];
+  b.tres = {k, t: 0, time: T0.time};
+  return '';
+}
+const cloaky = u => { const st = US(u); return !!(st.cloak || (st.scout && hasTech(u.owner, 'cloak'))); };
 // Battleship upgrade (Humans, Robots, Ecliptic): the air building stops all production for 4x a flyer's build time,
 // then it can also build that civilization's battleship (unit u6).
 const shipUpCost = () => [200, 150];
 const canShipUp = b => b.type === 'air' && !!RACES[b.race].units.u6 && !b.bship;
-const trainsOf = b => (BS(b).trains || []).concat(b.bship && RACES[b.race].units.u6 ? ['u6'] : []);
+const trainsOf = b => (BS(b).trains || []).concat(b.bship && RACES[b.race].units.u6 ? ['u6'] : [], b.type === 'hq' && RACES[b.race].units.sc ? ['sc'] : []);
 function startShipUp(b) {
   const p = G.players[b.owner], c = shipUpCost();
   if (!b.built) return 'Still under construction';
@@ -1278,6 +1306,7 @@ function update(dt) {
   if (G.volc.length) updateVolcanoes(dt);
   if (ICE) updateStorms(dt);
   if (CYB) updateSweeps(dt);
+  updateSpores(dt);
   G.fogT -= dt; if (G.fogT <= 0) { G.fogT = 0.2; updateFog(); updateDetection(); }
   G.slowT -= dt;
   if (G.slowT <= 0) {
@@ -1368,7 +1397,8 @@ function updateUnit(u, dt) {
     if (u.phaseT <= 0 && !u.fly && !passAt(u.x, u.y)) { const np = nearestPassable(tileOf(u.x), tileOf(u.y), 6); if (np) { u.x = (np[0] + .5) * T; u.y = (np[1] + .5) * T; } u.path = null; }
   }
   if (u.temp) { u.temp -= dt; if (u.temp <= 0) { u.temp = 0; kill(u, -1); return; } }
-  u.ghost = u.phaseT > 0 || (st.cloak && G.time - (u.fireT || -99) > 2.5 && !u.det) ? 1 : 0;
+  u.ghost = u.phaseT > 0 || (u.sporeT || 0) > G.time || (cloaky(u) && G.time - (u.fireT || -99) > 2.5 && !u.det) ? 1 : 0;
+  if (u.stunT > 0) { u.stunT -= dt; u.path = null; return; } // dazed by spores: no moving, no shooting
   if (R.creep && u.hp < st.hp && CREEP && CREEP[tileOf(u.y) * MW + tileOf(u.x)] === u.owner + 1) u.hp = Math.min(st.hp, u.hp + 3 * dt);
   u.cd -= dt * (u.buffT > 0 && u.buffK === 'od' ? 1.7 : 1);
   if (R.regen && u.hp < st.hp) u.hp = Math.min(st.hp, u.hp + R.regen * dt);
@@ -1378,7 +1408,7 @@ function updateUnit(u, dt) {
     case 'idle': {
       if (u.scanT <= 0) {
         u.scanT = 0.5;
-        if (!st.worker) { const t = findTarget(u, st.sight * T, st); if (t) u.o = {t: 'attack', id: t.id, auto: 1, hx: u.x, hy: u.y}; }
+        if (!st.worker && !st.scout) { const t = findTarget(u, st.sight * T, st); if (t) u.o = {t: 'attack', id: t.id, auto: 1, hx: u.x, hy: u.y}; } // scouts never pick fights on their own
       }
       // engineers never stay idle: after 5 seconds they go back to harvesting
       if (st.worker) { u.idleT = (u.idleT || 0) + dt; if (u.idleT >= 5) { u.idleT = 0; autoMine(u); } }
@@ -1387,8 +1417,8 @@ function updateUnit(u, dt) {
     }
     case 'hold': {
       let t = o.tid && get(o.tid);
-      if (t && (t.sub || edgeDist(u.x, u.y, t) - u.r > st.range)) t = null;
-      if (!t && u.scanT <= 0) { u.scanT = 0.3; t = findTarget(u, st.range, st, true); o.tid = t ? t.id : 0; }
+      if (t && (t.sub || t.ghost || edgeDist(u.x, u.y, t) - u.r > st.range)) t = null;
+      if (!t && u.scanT <= 0 && !st.scout) { u.scanT = 0.3; t = findTarget(u, st.range, st, true); o.tid = t ? t.id : 0; }
       if (t) { const a = Math.atan2(t.y - u.y, t.x - u.x); u.aim = angLerp(u.aim, a, dt * 12); u.ang = angLerp(u.ang, a, dt * 8); if (u.cd <= 0) { fire(u, t, st); u.cd = st.cd; } }
       break;
     }
@@ -1400,7 +1430,7 @@ function updateUnit(u, dt) {
       break;
     case 'amove': case 'patrol': {
       let t = o.tid && get(o.tid);
-      if (t && (t.sub || edgeDist(u.x, u.y, t) > st.sight * T * 1.4 || (t.fly && !st.hitsAir))) t = null;
+      if (t && (t.sub || t.ghost || edgeDist(u.x, u.y, t) > st.sight * T * 1.4 || (t.fly && !st.hitsAir))) t = null;
       if (!t && u.scanT <= 0) { u.scanT = 0.4; t = findTarget(u, st.sight * T, st); if (t) o.tid = t.id; else if (o.tid) { o.tid = 0; setPath(u, o.x, o.y); } }
       if (t) { engage(u, t, st, dt); o.lost = 1; }
       else {
@@ -1415,7 +1445,7 @@ function updateUnit(u, dt) {
     }
     case 'attack': {
       const t = get(o.id);
-      if (!t || t.sub || (t.fly && !st.hitsAir) || (u.owner === 0 && t.k === 'u' && !isVisible(t) && edgeDist(u.x, u.y, t) > st.range + 40)) { u.o = {t: 'idle'}; u.path = null; break; }
+      if (!t || t.sub || (t.ghost && t.owner !== u.owner) || (t.fly && !st.hitsAir) || (u.owner === 0 && t.k === 'u' && !isVisible(t) && edgeDist(u.x, u.y, t) > st.range + 40)) { u.o = {t: 'idle'}; u.path = null; break; }
       if (o.auto && dist(u.x, u.y, o.hx, o.hy) > st.sight * T * 1.8) { u.o = {t: 'move', x: o.hx, y: o.hy}; setPath(u, o.hx, o.hy); break; }
       engage(u, t, st, dt);
       break;
@@ -1564,7 +1594,7 @@ function updateBuilding(b, dt) {
   if (st.w) {
     b.scanT -= dt; b.cd -= dt;
     let t = b.tid && get(b.tid);
-    if (t && (t.sub || edgeDist(b.x, b.y, t) > st.w.range)) t = null;
+    if (t && (t.sub || t.ghost || edgeDist(b.x, b.y, t) > st.w.range)) t = null;
     if (!t && b.scanT <= 0) { b.scanT = 0.3; t = findTarget(b, st.w.range, {hitsAir: 1}); b.tid = t ? t.id : 0; }
     if (t) {
       const a = Math.atan2(t.y - b.y, t.x - b.x); b.aim = angLerp(b.aim, a, dt * 8);
@@ -1575,6 +1605,14 @@ function updateBuilding(b, dt) {
   // Corruption structures only work while they stand on infection
   b.nocreep = R.creep && b.type !== 'hq' && b.type !== 'depot' && CREEP && CREEP[tileOf(b.y) * MW + tileOf(b.x)] !== b.owner + 1 ? 1 : 0;
   if (b.nocreep) return;
+  if (b.tres) {
+    b.tres.t += dt * (G.set.tut ? 3 : 1);
+    if (b.tres.t >= b.tres.time) {
+      const p = G.players[b.owner]; p.tech = p.tech || {}; p.tech[b.tres.k] = 1;
+      if (b.owner === 0) { toast(TECHS[b.tres.k].name + ' researched! ' + TECHS[b.tres.k].desc, 'good'); sfx('ready'); uiDirty(); }
+      b.tres = null;
+    }
+  }
   if (b.ug) {
     b.ug.t += dt * (G.set.tut ? 3 : 1);
     if (b.ug.t >= b.ug.time) {
@@ -1751,6 +1789,7 @@ function kill(e, by) {
     if (vis) { explode(e.x, e.y - (e.fly ? 10 : 0), e.r * 1.4, false, e.race); if (!e.fly) G.decals.push({x: e.x, y: e.y, r: e.r * 1.3, t: G.time}); sfx(e.r > 12 ? 'boom' : 'pop', e.x, e.y); }
     if (by === 0) G.stats.kills++;
     if (e.owner === 0) G.stats.lost++;
+    if (e.race === 'alien' && !e.temp && hasTech(e.owner, 'spore')) sporeBurst(e);
     // Assimilation: enemy troops that fall near the Corruption rise again on its side
     if (!e.fly && !e.temp && e.race !== 'wild' && !US(e).worker) for (const cp of G.players) {
       if (cp.id === e.owner || !cp.alive || !cp.assim || cp.assim.until < G.time || dist(e.x, e.y, cp.assim.x, cp.assim.y) > 380) continue;
@@ -1920,6 +1959,8 @@ function aiTick(p) {
     }
     if (best) aiBuild(p, 'depot', {x: (best.tx + .5) * T, y: (best.ty + .5) * T}, workers, true);
   }
+  // one-off technologies (cloaking, death spores) once the economy can afford them
+  for (const b of mine) if (b.k === 'b' && b.built && !b.tres && p.min > 450 && p.en > 250 && G.time > 400 && Math.random() < 0.1) { const k = techsAt(b).find(k => !hasTech(p.id, k) && !techBusy(p.id, k)); if (k) startTech(b, k); }
   // battleship refit once the economy can afford it
   for (const b of mine) if (b.k === 'b' && b.built && canShipUp(b) && !b.ug && b.q.length <= 1 && p.min > 550 && p.en > 300 && G.time > 600 && Math.random() < 0.15) startShipUp(b);
   // army production
@@ -2233,13 +2274,49 @@ function drawCreep(c, tm, x0, y0, x1, y1) {
 // cloaked units are revealed only when an enemy is close
 function updateDetection() {
   for (const u of G.ents) {
-    if (u.k !== 'u' || u.dead || !US(u).cloak) continue;
+    if (u.k !== 'u' || u.dead || !cloaky(u)) continue;
     let d = false;
     query(u.x, u.y, 4 * T + 64, e => {
       if (d || e.dead || e.k === 'r' || e.owner === u.owner || e.race === 'wild') return;
       if (edgeDist(u.x, u.y, e) < 3.5 * T) d = true;
     });
     u.det = d;
+  }
+}
+/* ---- Zyrak death spores ---- */
+// A short cloud where a Zyrak dies: enemies inside are stunned, Zyrak inside can't be targeted.
+// Deaths inside or next to an existing cloud make that cloud bigger and longer instead of adding another.
+function sporeBurst(e) {
+  G.spores = G.spores || [];
+  const c = G.spores.find(s => s.owner === e.owner && dist(s.x, s.y, e.x, e.y) < s.r + 24);
+  if (c) { c.r = Math.min(140, c.r + 14); c.t = Math.min(6, c.t + 1.2); c.max = Math.max(c.max, c.t); c.x += (e.x - c.x) * 0.25; c.y += (e.y - c.y) * 0.25; c.n++; }
+  else G.spores.push({x: e.x, y: e.y, r: 46 + e.r, t: 2.5, max: 2.5, owner: e.owner, n: 1});
+  if (inView(e.x, e.y)) sfx('acid', e.x, e.y);
+}
+function updateSpores(dt) {
+  if (!G.spores || !G.spores.length) return;
+  for (const c of G.spores) {
+    c.t -= dt;
+    query(c.x, c.y, c.r + 20, e => {
+      if (e.k !== 'u' || e.dead || dist(e.x, e.y, c.x, c.y) > c.r) return;
+      if (e.owner === c.owner) e.sporeT = G.time + 0.3;
+      else { if (!(e.stunT > 0) && e.owner === 0 && G.time - (G.stunMsgT || -99) > 20) { G.stunMsgT = G.time; toast('Your units are stunned by spores!', 'bad'); } e.stunT = Math.max(e.stunT || 0, 0.35); }
+    });
+  }
+  G.spores = G.spores.filter(c => c.t > 0);
+}
+function drawSpores(c, tm) {
+  for (const s of G.spores || []) {
+    if (!inView(s.x, s.y, s.r) || (s.owner !== 0 && !isVisibleAt(s.x, s.y))) continue;
+    const life = clamp(s.t / Math.min(s.max, 1.2), 0, 1), fadeIn = clamp(0.4 + (s.max - s.t) * 5, 0, 1), a = Math.min(life, fadeIn);
+    const puff = (px, py, r, col, al) => { const g = c.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, col + al + ')'); g.addColorStop(0.55, col + (al * 0.6) + ')'); g.addColorStop(1, col + '0)'); c.fillStyle = g; c.beginPath(); c.arc(px, py, r, 0, TAU); c.fill(); };
+    puff(s.x, s.y, s.r * 1.05, 'rgba(95,216,58,', 0.32 * a);
+    for (let i = 0; i < 7; i++) {
+      const ang = i / 7 * TAU + tm * 0.35 + s.n, rr = s.r * (0.4 + 0.18 * Math.sin(i * 2.3 + tm * 0.8)), px = s.x + Math.cos(ang) * rr, py = s.y + Math.sin(ang) * rr * 0.8;
+      puff(px, py, s.r * 0.5, i % 3 === 0 ? 'rgba(154,90,216,' : 'rgba(150,255,110,', 0.22 * a);
+    }
+    c.globalAlpha = 0.75 * a; for (let i = 0; i < 6; i++) { const ang = tm * 2 + i; circ(c, s.x + Math.cos(ang * 1.3 + i) * s.r * 0.6, s.y + Math.sin(ang + i * 2) * s.r * 0.45, 1.8, '#d8ffb0'); }
+    c.globalAlpha = 1;
   }
 }
 /* ---- firewall sweeps ---- */
@@ -2707,6 +2784,7 @@ const DRAWB = {
 function drawUnitShape(c, race, type, team, tm, an, aim, carry) {
   if (race === 'wild') { drawDragonHead(c, 20, 0.8, tm); return; }
   if (type === 'u6') { drawBattleship(c, race, team, tm, aim, RACES[race].col); return; }
+  if (type === 'sc') { drawScout(c, race, team, tm, RACES[race].col); return; }
   if (DRAWU[race]) { DRAWU[race](c, type, team, tm, an, aim, carry, RACES[race].col); return; }
   const C = RACES[race].col, ph = an * 0.35;
   if (race === 'human') {
@@ -2847,6 +2925,15 @@ function drawUnitShape(c, race, type, team, tm, an, aim, carry) {
   }
 }
 
+// scouts: tiny fast flyers
+function drawScout(c, race, team, tm, C) {
+  const f = Math.sin(tm * 30), pulse = 0.6 + 0.4 * Math.sin(tm * 5);
+  if (race === 'alien') { for (const s of [-1, 1]) ell(c, -1, s * (4 + f), 5, 2.4 + f * 0.8, 'rgba(190,160,255,.6)'); ell(c, 0, 0, 5, 2.6, C.a); ell(c, 4, 0, 2.2, 2, C.m); glow(c, -4, 0, 4, '#7dff4a', pulse * 0.7); circ(c, -1, 0, 1.1, team); }
+  else if (race === 'crystal') { glow(c, 0, 0, 9, C.l, 0.5 * pulse); poly(c, [7, 0, 0, -4.5, -6, 0, 0, 4.5], C.m, C.l, 1); poly(c, [4, 0, 0, -2, -2, 0, 0, 2], '#fff'); circ(c, -4, 0, 1.2, team); }
+  else if (race === 'drakon') { for (const s of [-1, 1]) { c.save(); c.scale(1, s); c.rotate(f * 0.4); poly(c, [2, 1, -3, 9, -7, 7, -4, 1], C.m2, C.b, 0.8); c.restore(); } ell(c, 0, 0, 6, 2.4, C.a); poly(c, [6, -1.5, 9, 0, 6, 1.5], C.m); line(c, -5, 0, -9, Math.sin(tm * 8), C.a, 1.6); circ(c, 1, 0, 1.1, team); }
+  else if (race === 'phantom') { glow(c, 0, 0, 10, C.l, 0.45 * pulse); for (let i = 0; i < 3; i++) line(c, -3, (i - 1) * 2, -9 - Math.sin(tm * 6 + i) * 2, (i - 1) * 3.5, 'rgba(160,140,255,.55)', 1.4); circ(c, 0, 0, 4.5, '#2c2470'); circ(c, 1, 0, 2.6, C.l); circ(c, 1.6, 0, 1.2, '#fff'); circ(c, -3, 0, 1, team); }
+  else { for (let i = 0; i < 3; i++) { const a = Math.PI + (i - 1) * 0.5; c.strokeStyle = C.m2; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-3, 0); c.quadraticCurveTo(-7, Math.sin(tm * 7 + i) * 4, -4 + Math.cos(a) * 8, Math.sin(a) * 8); c.stroke(); } circ(c, 0, 0, 5, '#e8d8c8'); circ(c, 1.5, 0, 2.6, '#c8302a'); circ(c, 2, 0, 1.2, '#100'); circ(c, -3, -3, 1, team); }
+}
 // capital ships: about twice the length of the flyers, each in its civilization's style
 function drawBattleship(c, race, team, tm, aim, C) {
   const pulse = 0.6 + 0.4 * Math.sin(tm * 4);
@@ -3563,6 +3650,7 @@ function render() {
     c.globalAlpha = 1;
     c.restore();
     if (u.shieldT > 0 && u.shield > 0) shieldFx(c, u.x, u.y - lift, u.r + 6, tm);
+    if (u.stunT > 0) for (let i = 0; i < 3; i++) { const a = tm * 5 + i * TAU / 3; circ(c, u.x + Math.cos(a) * (u.r + 3), u.y - lift - u.r - 4 + Math.sin(a) * 3, 1.8, '#d8ffb0'); }
   };
   ground.forEach(drawU);
   // projectiles & beams
@@ -3610,6 +3698,7 @@ function render() {
   c.drawImage(FOG, 0, 0, MW, MH, 0, 0, MW * T, MH * T);
   if (ICE && G.storms.length) drawStorms(c, tm);
   if (CYB && G.sweeps.length) drawSweeps(c, tm);
+  drawSpores(c, tm);
   // health bars
   const bar = (x, y, w, f, col) => { c.fillStyle = 'rgba(0,0,0,.7)'; c.fillRect(x - w / 2 - 1, y - 1, w + 2, 5); c.fillStyle = col || (f > .6 ? '#4dff7a' : f > .3 ? '#ffd23a' : '#ff4a4a'); c.fillRect(x - w / 2, y, w * clamp(f, 0, 1), 3); };
   for (const e of G.ents) {
@@ -3751,9 +3840,9 @@ function renderPanel() {
     grid += btn('back', 'Back', {g: '↩'});
   } else if (G.page === 'train') {
     head = headHTML(null, 'Train Units', 'Queued at your least busy building.');
-    for (const k of ['worker', 'u1', 'u2', 'u3', 'u4', 'u5', 'u6']) {
+    for (const k of ['worker', 'sc', 'u1', 'u2', 'u3', 'u4', 'u5', 'u6']) {
       const st = R.units[k]; if (!st) continue;
-      const bt = k === 'worker' ? 'hq' : (k === 'u1' || k === 'u2') ? 'barracks' : (k === 'u3' || k === 'u4') ? 'factory' : 'air';
+      const bt = k === 'worker' || k === 'sc' ? 'hq' : (k === 'u1' || k === 'u2') ? 'barracks' : (k === 'u3' || k === 'u4') ? 'factory' : 'air';
       if (st.ship && !G.ents.some(e => e.k === 'b' && !e.dead && e.owner === 0 && e.bship)) { grid += btn('t:' + k, st.name, {img: icon(p.race, 'u', k), cost: 'Upgrade ' + R.bn.air, dis: 1}); continue; }
       const need = !hasBuilt(0, bt) ? bt : st.req && !hasBuilt(0, st.req) ? st.req : null;
       const afford = p.min >= st.cost[0] && p.en >= st.cost[1];
@@ -3778,6 +3867,7 @@ function renderPanel() {
     head = headHTML(icon(b.race, 'b', b.type), st.name, (b.built ? 'HP ' + Math.ceil(b.hp) + '/' + st.hp : 'Under construction') + (st.supply && b.built ? ' · +' + st.supply + ' pop' : '') + (b.q.length ? ' · Queue ' + b.q.length + '/' + QMAX : '') + (b.wait ? ' · <b style="color:#ff7a7a">NEED POPULATION</b>' : '') + (b.nocreep ? ' · <b style="color:#ff7a7a">NEEDS INFECTION</b>' : '') + (st.lab && b.built ? ' · Weapons ' + upLv(0, 'w') + ' · Armor ' + upLv(0, 'a') : '') + (b.auto ? (b.auto.paused ? ' · <b style="color:#ffc24a">AUTO PAUSED</b>' : ' · <b style="color:#5dff8a">AUTO ' + b.auto.tpl.map(k => RACES[b.race].units[k].name).join(' + ') + '</b>') : ''), hpBar(b.hp / st.hp) + (b.built ? '' : '<div class="pbar"><i id="dynProg"></i></div>') +
       (b.res || (b.rq && b.rq.length) ? '<div class="qrow">' + (b.res ? '<button class="qi" data-a="cr"><span style="font-size:20px">' + (b.res.k === 'w' ? '⚔' : '⛨') + '</span><span class="q">' + b.res.lv + '</span><div class="pbar"><i id="dynR"></i></div></button>' : '') +
         (b.rq || []).map((k, i) => '<button class="qi" data-a="crq:' + i + '"><span style="font-size:20px;opacity:.75">' + (k === 'w' ? '⚔' : '⛨') + '</span><span class="q">' + resLvAt(b, i) + '</span></button>').join('') + '</div>' : '') +
+      (b.tres ? '<div class="sub" style="color:#b4ff6a">Researching ' + TECHS[b.tres.k].name + '</div><div class="pbar"><i id="dynT"></i></div>' : '') +
       (b.ug ? '<div class="sub" style="color:#ffd27a">UPGRADING TO BUILD ' + RACES[b.race].units.u6.name.toUpperCase() + 'S · production halted</div><div class="pbar"><i id="dynU"></i></div>' : '') +
       (b.rwait === 'res' ? '<div class="sub" style="color:#ff9a6a">Next upgrade waiting for resources</div>' : '') +
       (b.q.length ? '<div class="qrow">' + b.q.map((q, i) => '<button class="qi" data-a="cq:' + i + '"><img src="' + icon(b.race, 'u', q.u) + '">' + (i === 0 ? '<div class="pbar"><i id="dynQ"></i></div>' : '') + '</button>').join('') + '</div>' : ''));
@@ -3788,6 +3878,7 @@ function renderPanel() {
       if (!b.ug) for (const k of trainsOf(b)) { const u = RACES[b.race].units[k], why = canTrain(b, k), n = b.q.filter(q => q.u === k).length; grid += btn('q:' + k, u.name, {img: icon(b.race, 'u', k), cost: costStr(u.cost), dis: !!why, q: n ? '×' + n : ''}); }
       if (st.trains) grid += btn('auto', b.auto ? 'Auto: On' : 'Auto Queue', {g: '♻', cls: b.auto ? (b.auto.paused ? 'red' : 'grn') : ''}) + btn('rally', 'Rally', {g: '⚑'});
       if (b.type === 'hq') grid += btn('build', 'Build', {g: '🏗'});
+      for (const k of techsAt(b)) { const T0 = TECHS[k], has = hasTech(0, k), busy = b.tres && b.tres.k === k; grid += btn('tr:' + k, T0.name, {g: T0.g, cost: has ? 'Researched' : busy ? 'Researching' : costStr(T0.cost) + ' · ' + T0.time + 's', dis: has || !!b.tres || techBusy(0, k) || p.min < T0.cost[0] || p.en < T0.cost[1], cls: !has && !b.tres ? 'hot' : ''}); }
       if (st.lab) for (const k of ['w', 'a']) {
         const nx = resNext(0, k), maxed = nx > 3, n = (b.res && b.res.k === k ? 1 : 0) + (b.rq || []).filter(x => x === k).length;
         grid += btn('r:' + k, (k === 'w' ? 'Weapons' : 'Armor') + (upLv(0, k) >= 3 ? ' MAX' : maxed ? '' : ' ' + nx), {g: k === 'w' ? '⚔' : '⛨', cost: maxed ? (upLv(0, k) >= 3 ? 'Level 3' : 'All queued') : costStr(upCost(nx)), dis: maxed, q: n ? '×' + n : ''});
@@ -3819,6 +3910,7 @@ function updateDyn() {
   if (sel.length === 1 && sel[0].k === 'b' && sel[0].owner === 0) {
     const b = sel[0], pr = $('dynProg'), q = $('dynQ');
     if (pr) pr.style.width = Math.round(b.prog * 100) + '%';
+    const tr = $('dynT'); if (tr && b.tres) tr.style.width = Math.round(b.tres.t / b.tres.time * 100) + '%';
     const ug = $('dynU'); if (ug && b.ug) ug.style.width = Math.round(b.ug.t / b.ug.time * 100) + '%';
     const rq = $('dynR'); if (rq && b.res) rq.style.width = Math.round(b.res.t / b.res.time * 100) + '%';
     if (q && b.q[0]) q.style.width = Math.round(b.q[0].t / RACES[b.race].units[b.q[0].u].time * 100) + '%';
@@ -3978,7 +4070,7 @@ function act(a) {
       break;
     }
     case 't': {
-      const bt = arg === 'worker' ? 'hq' : (arg === 'u1' || arg === 'u2') ? 'barracks' : (arg === 'u3' || arg === 'u4') ? 'factory' : 'air';
+      const bt = arg === 'worker' || arg === 'sc' ? 'hq' : (arg === 'u1' || arg === 'u2') ? 'barracks' : (arg === 'u3' || arg === 'u4') ? 'factory' : 'air';
       const bs = G.ents.filter(e => e.k === 'b' && !e.dead && e.owner === 0 && e.type === bt && e.built && !e.ug && (!R.units[arg].ship || e.bship));
       if (!bs.length) { toast(R.units[arg].ship ? 'Needs an upgraded ' + R.bn[bt] + ' (Battleship Upgrade)' : G.ents.some(e => e.k === 'b' && !e.dead && e.owner === 0 && e.type === bt && e.ug) ? 'The ' + R.bn[bt] + ' is busy upgrading' : 'Requires a ' + R.bn[bt], 'bad'); break; }
       bs.sort((a, b) => a.q.length - b.q.length);
@@ -3987,6 +4079,7 @@ function act(a) {
       break;
     }
     case 'q': { const b = selEnts()[0]; if (b) { const why = enqueue(b, arg); if (why) toast(why, 'bad'); } break; }
+    case 'tr': { const b = selEnts()[0]; if (b) { const why = startTech(b, arg); if (why) toast(why, 'bad'); else toast('Researching ' + TECHS[arg].name + ' (' + TECHS[arg].time + 's)'); uiDirty(); } break; }
     case 'ug': { const b = selEnts()[0]; if (b) { const why = startShipUp(b); if (why) toast(why, 'bad'); else toast(BS(b).name + ' refitting for ' + R.units.u6.name + 's. No units are built until it finishes (' + Math.round(b.ug.time) + 's).'); uiDirty(); } break; }
     case 'cug': { const b = selEnts()[0]; if (b && b.ug) { const c = shipUpCost(); p.min += c[0]; p.en += c[1]; b.ug = null; toast('Upgrade cancelled'); uiDirty(); } break; }
     case 'cq': { const b = selEnts()[0]; if (b) cancelQueue(b, +arg); break; }
@@ -4764,7 +4857,7 @@ function buildSetup() {
   $('raceDesc').innerHTML = '<div class="rcon" style="border-color:' + R.col.l + '66"><div class="rh"><img src="' + icon(SETUP.race, 'b', 'hq') + '"><div><div class="rt" style="color:' + R.col.l + '">' + R.short + '</div><div class="rs">' + R.name + '</div></div></div>' +
     '<div style="font-size:12.5px;line-height:1.35;margin-bottom:4px">' + R.desc.replace(/^<b>[^<]*<\/b>\s*/, '').replace(/\s*Ability:.*$/, '') + '</div>' +
     [['Economy', R.econ], ['Military', R.mil], ['Weakness', R.weak], ['Ability', '<b>' + R.ab.name + '</b>: ' + R.ab.desc]].map(x => '<div class="rrow"><span>' + x[0] + '</span><div>' + x[1] + '</div></div>').join('') +
-    '<div class="roster">' + ['worker', 'u1', 'u2', 'u3', 'u4', 'u5', 'u6'].filter(k => R.units[k]).map(k => '<img title="' + R.units[k].name + '" src="' + icon(SETUP.race, 'u', k) + '">').join('') + '</div></div>';
+    '<div class="roster">' + ['worker', 'sc', 'u1', 'u2', 'u3', 'u4', 'u5', 'u6'].filter(k => R.units[k]).map(k => '<img title="' + R.units[k].name + '" src="' + icon(SETUP.race, 'u', k) + '">').join('') + '</div></div>';
   $('planetDesc').innerHTML = PLANETS[SETUP.planet].desc;
   const un = unlockedLevel(); SETUP.level = Math.min(Math.max(1, SETUP.level || 1), un);
   $('lvlSeg').innerHTML = LEVELS.map((L, i) => '<button data-v="' + (i + 1) + '"' + (i + 1 > un ? ' disabled' : '') + '>' + (i + 1 > un ? '🔒' : i + 1) + '</button>').join('');
