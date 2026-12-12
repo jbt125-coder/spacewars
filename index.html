@@ -107,6 +107,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .btn.red{border-color:rgba(255,90,90,.6)}
 .btn.grn{border-color:rgba(93,255,138,.6);background:linear-gradient(#123a22,#0a2214)}
 .btn .q{position:absolute;top:2px;right:4px;font-size:10px;color:#ffd27a}
+.qi .q{position:absolute;top:1px;right:3px;font-size:10px;font-weight:800;color:#ffd27a}
 .qrow{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap}
 .qi{position:relative;width:38px;height:38px;border:1px solid var(--cy2);border-radius:6px;background:#08131f;padding:0}
 .qi img{width:30px;height:30px}
@@ -1134,6 +1135,30 @@ function startResearch(b, k) {
   b.res = {k, lv, t: 0, time: 30 + 15 * lv};
   return '';
 }
+// The player's labs keep a research queue: entries cost nothing until their turn comes, then are paid on starting.
+// The next level of an upgrade counts what is researched, researching and queued in every lab.
+const resPlanned = (owner, k) => G.ents.reduce((n, e) => n + (e.k === 'b' && !e.dead && e.owner === owner ? (e.res && e.res.k === k ? 1 : 0) + (e.rq || []).filter(x => x === k).length : 0), 0);
+// level that queue entry i of lab b will research (if nothing else changes)
+function resLvAt(b, i) { const k = b.rq[i]; let n = upLv(b.owner, k) + G.ents.filter(e => e.k === 'b' && !e.dead && e.owner === b.owner && e.res && e.res.k === k).length; for (const e of G.ents) if (e.k === 'b' && !e.dead && e.owner === b.owner && e.rq && e !== b) n += e.rq.filter(x => x === k).length; return n + b.rq.slice(0, i + 1).filter(x => x === k).length; }
+const resNext = (owner, k) => upLv(owner, k) + resPlanned(owner, k) + 1;
+function queueResearch(b, k) {
+  if (!b.built) return 'Still under construction';
+  if (resNext(b.owner, k) > 3) return 'Fully upgraded';
+  b.rq = b.rq || []; b.rq.push(k); b.rwait = 0;
+  return '';
+}
+// start the first queued upgrade when the lab is free (waits if it is short of resources or another lab has it going)
+function resQueueTick(b) {
+  if (b.res || !b.rq || !b.rq.length) { b.rwait = 0; return; }
+  const k = b.rq[0], p = G.players[b.owner], lv = upLv(b.owner, k) + 1;
+  if (lv > 3) { b.rq.shift(); return; }
+  if (G.ents.some(e => e.k === 'b' && !e.dead && e.owner === b.owner && e.res && e.res.k === k)) { b.rwait = 'lab'; return; }
+  const c = upCost(lv);
+  if (p.min < c[0] || p.en < c[1]) { if (b.owner === 0 && b.rwait !== 'res') { b.rwait = 'res'; uiDirty(); } return; }
+  b.rq.shift(); b.rwait = 0; p.min -= c[0]; p.en -= c[1];
+  b.res = {k, lv, t: 0, time: 30 + 15 * lv};
+  if (b.owner === 0) uiDirty();
+}
 function hasBuilt(owner, type) { return G.ents.some(e => e.k === 'b' && !e.dead && e.owner === owner && e.type === type && e.built); }
 function canTrain(b, utype) {
   const p = G.players[b.owner], st = RACES[b.race].units[utype];
@@ -1492,6 +1517,7 @@ function updateBuilding(b, dt) {
   // Corruption structures only work while they stand on infection
   b.nocreep = R.creep && b.type !== 'hq' && b.type !== 'depot' && CREEP && CREEP[tileOf(b.y) * MW + tileOf(b.x)] !== b.owner + 1 ? 1 : 0;
   if (b.nocreep) return;
+  if (!b.res && b.rq && b.rq.length) resQueueTick(b);
   if (b.res) {
     b.res.t += dt * (G.set.tut ? 3 : 1);
     if (b.res.t >= b.res.time) {
@@ -3643,7 +3669,9 @@ function renderPanel() {
   } else if (sel[0].k === 'b') {
     const b = sel[0], st = BS(b);
     head = headHTML(icon(b.race, 'b', b.type), st.name, (b.built ? 'HP ' + Math.ceil(b.hp) + '/' + st.hp : 'Under construction') + (st.supply && b.built ? ' · +' + st.supply + ' pop' : '') + (b.q.length ? ' · Queue ' + b.q.length + '/' + QMAX : '') + (b.wait ? ' · <b style="color:#ff7a7a">NEED POPULATION</b>' : '') + (b.nocreep ? ' · <b style="color:#ff7a7a">NEEDS INFECTION</b>' : '') + (st.lab && b.built ? ' · Weapons ' + upLv(0, 'w') + ' · Armor ' + upLv(0, 'a') : '') + (b.auto ? (b.auto.paused ? ' · <b style="color:#ffc24a">AUTO PAUSED</b>' : ' · <b style="color:#5dff8a">AUTO ' + b.auto.tpl.map(k => RACES[b.race].units[k].name).join(' + ') + '</b>') : ''), hpBar(b.hp / st.hp) + (b.built ? '' : '<div class="pbar"><i id="dynProg"></i></div>') +
-      (b.res ? '<div class="qrow"><button class="qi" data-a="cr"><span style="font-size:22px">' + (b.res.k === 'w' ? '⚔' : '⛨') + '</span><div class="pbar"><i id="dynR"></i></div></button></div>' : '') +
+      (b.res || (b.rq && b.rq.length) ? '<div class="qrow">' + (b.res ? '<button class="qi" data-a="cr"><span style="font-size:20px">' + (b.res.k === 'w' ? '⚔' : '⛨') + '</span><span class="q">' + b.res.lv + '</span><div class="pbar"><i id="dynR"></i></div></button>' : '') +
+        (b.rq || []).map((k, i) => '<button class="qi" data-a="crq:' + i + '"><span style="font-size:20px;opacity:.75">' + (k === 'w' ? '⚔' : '⛨') + '</span><span class="q">' + resLvAt(b, i) + '</span></button>').join('') + '</div>' : '') +
+      (b.rwait === 'res' ? '<div class="sub" style="color:#ff9a6a">Next upgrade waiting for resources</div>' : '') +
       (b.q.length ? '<div class="qrow">' + b.q.map((q, i) => '<button class="qi" data-a="cq:' + i + '"><img src="' + icon(b.race, 'u', q.u) + '">' + (i === 0 ? '<div class="pbar"><i id="dynQ"></i></div>' : '') + '</button>').join('') + '</div>' : ''));
     if (!b.built) grid = btn('cancelSite', 'Cancel', {g: '✕', cls: 'red', cost: 'refund 75%'});
     else {
@@ -3651,8 +3679,8 @@ function renderPanel() {
       if (st.trains) grid += btn('auto', b.auto ? 'Auto: On' : 'Auto Queue', {g: '♻', cls: b.auto ? (b.auto.paused ? 'red' : 'grn') : ''}) + btn('rally', 'Rally', {g: '⚑'});
       if (b.type === 'hq') grid += btn('build', 'Build', {g: '🏗'});
       if (st.lab) for (const k of ['w', 'a']) {
-        const lv = upLv(0, k), c = upCost(lv + 1), maxed = lv >= 3, busy = !!b.res;
-        grid += btn('r:' + k, (k === 'w' ? 'Weapons ' : 'Armor ') + (maxed ? 'MAX' : lv + 1), {g: k === 'w' ? '⚔' : '⛨', cost: maxed ? 'Level ' + lv : busy && b.res.k === k ? 'Researching' : costStr(c), dis: maxed || busy || p.min < c[0] || p.en < c[1]});
+        const nx = resNext(0, k), maxed = nx > 3, n = (b.res && b.res.k === k ? 1 : 0) + (b.rq || []).filter(x => x === k).length;
+        grid += btn('r:' + k, (k === 'w' ? 'Weapons' : 'Armor') + (upLv(0, k) >= 3 ? ' MAX' : maxed ? '' : ' ' + nx), {g: k === 'w' ? '⚔' : '⛨', cost: maxed ? (upLv(0, k) >= 3 ? 'Level 3' : 'All queued') : costStr(upCost(nx)), dis: maxed, q: n ? '×' + n : ''});
       }
       const lastHQ = b.type === 'hq' && G.ents.filter(e => e.k === 'b' && !e.dead && e.owner === 0 && e.type === 'hq' && e.built).length < 2;
       const armed = G.sellArm && G.sellArm.id === b.id && G.time < G.sellArm.t;
@@ -3755,7 +3783,7 @@ function pickBuilder() {
   const free = all.filter(u => !isBuilding(u));
   const pool = sw.length ? sw : free.length ? free : all;
   let best = null, bd = 1e9;
-  for (const w of pool) { const d = dist(w.x, w.y, cam.x, cam.y) + (w.carry ? 150 : 0); if (d < bd) { bd = d; best = w; } }
+  for (const w of pool) { const d = dist(w.x, w.y, cam.x, cam.y) + (w.carry ? 150 : 0) + (w.o.t === 'idle' ? 0 : 250); if (d < bd) { bd = d; best = w; } }
   return best;
 }
 function placeAtCenter(type) {
@@ -3833,7 +3861,9 @@ function act(a) {
       const b = startConstruction(0, P.type, P.tx, P.ty, w && !isBuilding(w) ? w : null);
       if (!b) { toast('Not enough resources', 'bad'); break; }
       G.marks.push({x: b.x, y: b.y, t: 0.7, c: '#5dff8a'});
-      G.place = null; setMode(null); if (!b.built) staffSites(0); { const bw = builderOf(b); if (bw) setSel([bw.id]); }
+      G.place = null; setMode(null); if (!b.built) staffSites(0);
+      // the builder gets on with it on its own; keep the build list up so the next structure can be picked straight away
+      setSel([]); G.page = 'build';
       break;
     }
     case 't': {
@@ -3847,7 +3877,8 @@ function act(a) {
     }
     case 'q': { const b = selEnts()[0]; if (b) { const why = enqueue(b, arg); if (why) toast(why, 'bad'); } break; }
     case 'cq': { const b = selEnts()[0]; if (b) cancelQueue(b, +arg); break; }
-    case 'r': { const b = selEnts()[0]; if (b) { const why = startResearch(b, arg); if (why) toast(why, 'bad'); else toast((arg === 'w' ? 'Weapons' : 'Armor') + ' upgrade researching'); } break; }
+    case 'r': { const b = selEnts()[0]; if (b) { const lv = resNext(0, arg), why = queueResearch(b, arg); if (why) toast(why, 'bad'); else { resQueueTick(b); toast((arg === 'w' ? 'Weapons ' : 'Armor ') + lv + (b.res && b.res.k === arg && b.res.lv === lv ? ' researching' : ' queued')); } } break; }
+    case 'crq': { const b = selEnts()[0]; if (b && b.rq) { const i = +arg, k = b.rq[i]; if (k) { b.rq.splice(i, 1); toast((k === 'w' ? 'Weapons' : 'Armor') + ' upgrade removed from queue'); } } break; }
     case 'cr': { const b = selEnts()[0]; if (b && b.res) { const p = G.players[0], c = upCost(b.res.lv); p.min += c[0]; p.en += c[1]; b.res = null; toast('Research cancelled'); } break; }
     case 'rally': setMode('rally', 'RALLY: tap where new units gather'); break;
     case 'auto': { const b = selEnts()[0]; if (!b || b.k !== 'b') break; setAuto(b, !b.auto); toast(b.auto ? 'Auto queue ON: ' + b.auto.tpl.map(k => R.units[k].name).join(' + ') + '. Queue other units to add them to the cycle.' : 'Auto queue OFF', b.auto ? 'good' : ''); break; }
@@ -4354,7 +4385,7 @@ function tutSteps(race) {
     build('factory', 'It trains ' + u('u3') + ' and ' + u('u4') + '. The ' + U.u4.name + ' also needs a ' + bn.lab + '.'),
     build('lab', 'It unlocks your elite <b>' + U.u4.name + '</b>, your special ability <b>' + R.ab.name + '</b>, and Weapons and Armor research.'),
     build('air', 'You can place it once your ' + bn.factory + ' is finished. It trains ' + u('u5') + '.' + (U.u5.air ? ' Flyers cross any terrain, but only units that hit air can shoot them.' : '')),
-    {id: 'research', t: 'Research an upgrade', m: 'Tap your finished <b>' + bn.lab + '</b> and research <b>Weapons 1</b>. Each Weapons level adds <b>+10% damage</b> and each Armor level adds <b>+1 armor</b> to every unit you own, including troops already on the field. There are 3 levels of each.', mark: () => tutOwn(e => e.k === 'b' && e.type === 'lab')[0], hl: ['r:w', 'r:a'], done: () => upLv(0, 'w') + upLv(0, 'a') > 0 || tutOwn(e => e.k === 'b' && e.res).length > 0},
+    {id: 'research', t: 'Research an upgrade', m: 'Tap your finished <b>' + bn.lab + '</b> and research <b>Weapons 1</b>. Each Weapons level adds <b>+10% damage</b> and each Armor level adds <b>+1 armor</b> to every unit you own, including troops already on the field. There are 3 levels of each.', mark: () => tutOwn(e => e.k === 'b' && e.type === 'lab')[0], hl: ['r:w', 'r:a'], done: () => upLv(0, 'w') + upLv(0, 'a') > 0 || tutOwn(e => e.k === 'b' && (e.res || (e.rq && e.rq.length))).length > 0},
     {id: 'army', t: 'Build your army', m: 'Tap <b>Train</b> (with nothing selected) to queue units from anywhere. Get <b>6 combat units</b>, including 2 from your ' + bn.factory + ' or ' + bn.air + '. If production pauses with <b>NEED POPULATION</b>, build another ' + bn.power + '.', hl: ['train', 't:u3', 't:u4', 't:u5'], main: 1, done: () => tutArmy().length >= 6 && tutArmy().filter(x => ['u3', 'u4', 'u5'].includes(x.type)).length >= 2},
     {id: 'select', t: 'Select your army', m: 'Tap <b>Army</b> to select every combat unit and jump to them. Double-tapping near troops selects just that group, and the ⬚ button lets you drag a box.', hl: ['army'], main: 1, done: () => tutSelArmy() >= 3},
     {id: 'cmds', t: 'Unit commands', m: '<b>Move</b>: walk there, ignoring enemies. <b>Attack</b>: attack-move, fighting anything met on the way. <b>Patrol</b>: guard a route back and forth. <b>Hold</b>: stay put and shoot anything in range. <b>Return</b>: go back to base. The small icons in the panel select only that unit type.'},
