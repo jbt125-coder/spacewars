@@ -115,6 +115,28 @@ button{font:inherit;color:inherit;cursor:pointer}
 #menu{background:#02040a;align-items:flex-start}
 #menuBg{position:fixed;inset:0;z-index:-1;width:100%;height:100%}
 .mbox{width:100%;max-width:560px;margin:auto;padding:14px;border:1px solid var(--cy2);border-radius:14px;background:rgba(4,10,20,.78);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#menu.demo{background:transparent}
+#menu.demo #menuBg{display:none}
+#menu.demo::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(rgba(2,4,10,.55),rgba(2,4,10,.15) 45%,rgba(2,4,10,0) 70%,rgba(2,4,10,.35))}
+#mMain{margin:0 auto auto;background:rgba(4,10,20,.62)}
+#app.attract{grid-template-rows:1fr!important;grid-template-columns:1fr!important;grid-template-areas:"field"!important}
+#app.attract #top,#app.attract #panel,#app.attract #mmWrap,#app.attract #mmToggle,#app.attract #fbtns,#app.attract #obj,#app.attract #toasts,#app.attract #modeBar,#app.attract #advisor,#app.attract #tut{display:none!important}
+.logo{position:relative;text-align:center;margin:2px 0 6px;font-family:"Futura-CondensedExtraBold","Futura","Avenir Next Condensed","Arial Black",Impact,sans-serif;font-style:italic;font-weight:900;line-height:.86;user-select:none;-webkit-user-select:none}
+.logo .lw{display:block;transform:skewX(-10deg);background-clip:text;-webkit-background-clip:text;color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.35)}
+.logo .l1{font-size:44px;letter-spacing:14px;padding-left:14px;background-image:linear-gradient(#ffffff 0%,#bff8ff 30%,#39d6ff 48%,#0b4f8a 52%,#3fb8ff 70%,#e6fdff 100%);filter:drop-shadow(0 1px 0 #0a3d66) drop-shadow(0 2px 0 #072a48) drop-shadow(0 3px 0 #041a2e) drop-shadow(0 0 10px rgba(57,230,255,.55))}
+.logo .l2{font-size:76px;letter-spacing:8px;padding-left:8px;margin-top:-2px;background-image:linear-gradient(#fffbe6 0%,#ffe27a 28%,#ffaa1e 47%,#7a2e00 52%,#ff8a1a 68%,#ffe9a8 100%);filter:drop-shadow(0 1px 0 #6a2a00) drop-shadow(0 2px 0 #4a1c00) drop-shadow(0 4px 0 #2a0f00) drop-shadow(0 0 16px rgba(255,140,30,.55))}
+.logo .lw.sh{position:absolute;left:0;right:0;pointer-events:none;color:transparent;-webkit-text-stroke:0;filter:none;background-image:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.95) 50%,transparent 60%);background-size:250% 100%;background-repeat:no-repeat;animation:shine 4.5s ease-in-out infinite}
+.logo .l1.sh{top:0}.logo .l2.sh{top:auto;bottom:0}
+@media (orientation:landscape) and (max-height:520px){
+  #menu.demo #mMain{max-width:min(420px,50vw);margin:0 auto auto 0;padding:8px 12px}
+  #mMain .logo .l1{font-size:30px;letter-spacing:10px}
+  #mMain .logo .l2{font-size:52px}
+  #mMain .subt{margin:4px 0 4px;font-size:10px}
+  #mMain .mbtn{min-height:42px;margin:6px 0;font-size:15px}
+}
+@keyframes shine{0%{background-position:160% 0}55%,100%{background-position:-60% 0}}
+.logo .bar{display:block;height:2px;margin:6px auto 0;width:78%;background:linear-gradient(90deg,transparent,#39e6ff,#fff,#ffb030,transparent);box-shadow:0 0 8px #39e6ff}
+#mMain .subt{margin:6px 0 8px;font-size:12px;letter-spacing:7px;color:#ffd27a;text-shadow:0 0 8px rgba(255,170,40,.6)}
 .title{text-align:center;margin:6px 0 2px;font-size:46px;font-weight:900;letter-spacing:6px;background:linear-gradient(#fff,#7ff0ff 45%,#1a8ccf 55%,#c6f6ff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 12px rgba(57,230,255,.45))}
 .subt{text-align:center;color:#ffc24a;letter-spacing:5px;font-weight:700;font-size:13px;margin-bottom:12px}
 .mbtn{display:block;width:100%;min-height:52px;margin:8px 0;border-radius:11px;border:1px solid var(--cy);background:linear-gradient(#14507a,#0b2a44);font-size:18px;font-weight:800;letter-spacing:2px;text-transform:uppercase}
@@ -212,8 +234,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div id="menu" class="ov">
   <canvas id="menuBg"></canvas>
   <div class="mbox" id="mMain">
-    <div class="title">SPACE WARS</div>
-    <div class="subt">GALACTIC DOMINION</div>
+    <div class="logo"><span class="lw l1">SPACE</span><span class="lw l2">WARS</span><span class="lw l1 sh" aria-hidden="true">SPACE</span><span class="lw l2 sh" aria-hidden="true">WARS</span><span class="bar"></span></div>
+    <div class="subt">— GALACTIC DOMINION —</div>
     <button class="mbtn go hidden" id="mContinue">Continue Campaign</button>
     <button class="mbtn" id="mNew">New Game</button>
     <button class="mbtn alt hidden" id="mLoad">Load Game</button>
@@ -1210,7 +1232,7 @@ function update(dt) {
     G.slowT = 1;
     G.resLoad = {};
     for (const e of G.ents) if (e.k === 'u' && !e.dead && e.o.t === 'mine' && e.o.rid) G.resLoad[e.o.rid] = (G.resLoad[e.o.rid] || 0) + 1;
-    checkObjectives(); checkEnd(); dragonRespawn(); autoQueueTick(1); staffSites(0); updateCreep(1); if (FOREST) updateShrines();
+    if (G.demo) demoTick(); else { checkObjectives(); checkEnd(); dragonRespawn(); autoQueueTick(1); } staffSites(0); updateCreep(1); if (FOREST) updateShrines();
   }
   for (const p of G.players) if (p.ai && p.alive) { p.ai.t -= dt; if (p.ai.t <= 0) { p.ai.t = aiD().tick; aiTick(p); } }
   if (G.dirty) { G.ents = G.ents.filter(e => !e.dead); G.dirty = false; }
@@ -1587,7 +1609,7 @@ function fire(src, tgt, w) {
   }
 }
 function damage(t, amt, src, w) {
-  if (!t || t.dead) return;
+  if (!t || t.dead || t.invul) return;
   if (t.phaseT > 0) return; // phased units are out of this dimension
   const st = S(t);
   let a = amt * (t.k === 'b' ? ((w && w.vsB) || 1) : 1);
@@ -2028,6 +2050,7 @@ function fogInit() {
   for (let i = 0; i < MW * MH; i++) { FOGD.data[i * 4] = 3; FOGD.data[i * 4 + 1] = 6; FOGD.data[i * 4 + 2] = 12; }
 }
 function updateFog() {
+  if (G.demo) { VIS.fill(1); EXP.fill(1); FOGX.clearRect(0, 0, MW, MH); return; }
   VIS.fill(0);
   for (const e of G.ents) {
     if (e.dead || e.owner !== 0 || e.k === 'r') continue;
@@ -4010,8 +4033,8 @@ function applyMM() { $('mmWrap').classList.toggle('hidden', !PREF.mm); $('mmTogg
 /* ============================== LAYOUT ============================== */
 function applyLayout() {
   const land = PREF.layout === 'landscape' || (PREF.layout === 'auto' && innerWidth > innerHeight);
-  $('app').className = (land ? 'landscape' : 'portrait') + (PANEL_COLLAPSED ? ' collapsed' : '');
-  resize();
+  $('app').className = (land ? 'landscape' : 'portrait') + (PANEL_COLLAPSED ? ' collapsed' : '') + (G && G.demo ? ' attract' : '');
+  resize(); if (G && G.demo) demoCam(true);
 }
 function resize() {
   const f = $('field'), r = f.getBoundingClientRect();
@@ -4051,7 +4074,7 @@ function slotMeta(key) {
 function deleteSlot(key) { try { localStorage.removeItem(key); localStorage.removeItem(key + '_m'); } catch (e) {} }
 function latestSlot() { let best = null, bt = -1; for (const k of SLOTS) { const m = slotMeta(k); if (m && (m.at || 0) > bt) { bt = m.at || 0; best = k; } } return best; }
 function saveGame(silent, key) {
-  if (!G || G.over) return false;
+  if (!G || G.over || G.demo) return false;
   key = key || 'sw_save';
   try {
     const ents = G.ents.filter(e => !e.dead).map(e => Object.assign({}, e));
@@ -4113,7 +4136,7 @@ function noise(dur, vol, freq, delay) {
   s.connect(f); f.connect(g); g.connect(SND.master); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
 }
 function sfx(n, x, y) {
-  if (!PREF.sound || !SND.ac || SND.ac.state !== 'running') return;
+  if (!PREF.sound || !SND.ac || SND.ac.state !== 'running' || (G && G.demo)) return;
   if (x != null && G && !inView(x, y, 0)) return;
   const now = SND.ac.currentTime, gap = {shot: 0.06, laser: 0.07, acid: 0.08, melee: 0.08, pop: 0.06, boom: 0.09, cannon: 0.1}[n] || 0.05;
   if (SND.last[n] && now - SND.last[n] < gap) return; SND.last[n] = now;
@@ -4180,7 +4203,7 @@ function newGame(set) {
   if (!set.tut) toast(set.planet === 'desert' ? 'Commander, we have landed on a desert world. Stay off the open dunes: sand dragons hunt there!' : set.planet === 'cyber' ? 'Commander, we have landed on a cyber world. Ride the neon data highways and dodge the firewall sweeps!' : set.planet === 'ice' ? 'Commander, we have landed on an ice world. Lake ice is fast, deep snow is slow, and watch the skies for blizzards!' : set.planet === 'volcanic' ? 'Commander, we have landed on a volcanic world. Avoid glowing ground and watch for eruptions!' : set.planet === 'forest' ? 'Commander, we have landed on a forest world. Ferns slow us down, and the ancient temples hide shrines worth claiming!' : 'Commander, we have landed. Build your base and prepare for war!', 'good');
 }
 function startPlaying() {
-  $('menu').classList.add('hidden'); $('over').classList.add('hidden'); $('pause').classList.add('hidden');
+  $('menu').classList.add('hidden'); $('menu').classList.remove('demo'); $('over').classList.add('hidden'); $('pause').classList.add('hidden');
   menuAnim = false;
   $('advisor').classList.add('hidden'); G.advice = null;
   setSel([]); setMode(null);
@@ -4188,6 +4211,106 @@ function startPlaying() {
   gridBuild(); updateFog();
   uiDirty(); renderPanel(); updateTop(); renderObj();
   TUT.steps = null; TUT.t = 0; if (G.set.tut) tutRender(true); else { $('tut').classList.add('hidden'); $('toasts').style.top = ''; }
+}
+
+/* ============================== TITLE SCREEN DEMO ============================== */
+// A live base behind the main menu: random civilization on a random world, miners hauling minerals and crystals home.
+// Nothing in it can be hurt, nothing saves, and it makes no sound.
+function startDemo() {
+  const planets = Object.keys(PLANETS), planet = planets[Math.random() * planets.length | 0], race = PLAY_RACES[Math.random() * PLAY_RACES.length | 0];
+  const seed = (Math.random() * 1e9) | 0, map = genMap(seed, MAPS.large, 2, planet);
+  EXP = null; CREEP = null;
+  initState({planet, race, map: 'large', enemies: 0, diff: 'normal', speed: 'normal'}, seed);
+  G.demo = 1;
+  G.ruins = []; G.clusters = map.clusters; G.volc = mkVolcanoes(map).map(v => Object.assign(v, {t: 1e9}));
+  G.statues = map.statues; G.temples = map.temples; G.shrines = []; forestIndex();
+  rebuildBlock(); astarInit(); gridInit(); fogInit(); minimapBase(); CHUNKS.clear();
+  G.players.push({id: 0, race, name: CLAN[0], min: 99999, en: 99999, sup: 0, cap: 0, inc: 0, alive: true, abT: 0, ai: null, up: {w: 1, a: 1}});
+  for (const r of map.res) mkRes(r);
+  const st = map.starts[0], hq = mkBuilding(0, 'hq', st.tx - 2, st.ty - 2, true);
+  // buildings go on the side facing the map centre, away from the mineral arc, with a one-tile lane around each
+  const ca = Math.atan2(MH / 2 - st.ty, MW / 2 - st.tx), placed = [hq];
+  const free = (type, tx, ty) => {
+    const s = RACES[race].b[type].size;
+    if (!canPlace(0, type, tx, ty, true)) return false;
+    for (let y = ty - 1; y <= ty + s; y++) for (let x = tx - 1; x <= tx + s; x++) if (BLOCK[y * MW + x] === 2) return false;
+    return true;
+  };
+  for (const type of ['power', 'barracks', 'factory', 'power', 'turret', 'lab', 'air', 'turret', 'power']) {
+    let best = null, bs = 1e9; const s = RACES[race].b[type].size;
+    for (let ty = st.ty - 12; ty <= st.ty + 12; ty++) for (let tx = st.tx - 12; tx <= st.tx + 12; tx++) {
+      const cx = tx + s / 2, cy = ty + s / 2, d = dist(cx, cy, st.tx, st.ty); if (d < 4 || d > 11.5) continue;
+      let da = Math.abs(Math.atan2(cy - st.ty, cx - st.tx) - ca); if (da > Math.PI) da = TAU - da;
+      const sc = d + da * 4.5 + (type === 'turret' ? -da * 2 : 0);
+      if (sc < bs && free(type, tx, ty)) { bs = sc; best = [tx, ty]; }
+    }
+    if (best) placed.push(mkBuilding(0, type, best[0], best[1], true));
+  }
+  const ring = (n, rad) => { const a = Math.random() * TAU; return [hq.x + Math.cos(a) * rad * T, hq.y + Math.sin(a) * rad * T]; };
+  for (let k = 0; k < 9; k++) {
+    const a = ca + Math.PI + (k - 4) * 0.3, u = mkUnit(0, 'worker', hq.x + Math.cos(a) * 3.2 * T, hq.y + Math.sin(a) * 3.2 * T);
+    const r = nearestRes(u.x, u.y, k < 3 ? 'cry' : 'min', 16 * T) || nearestRes(u.x, u.y, 'min', 16 * T);
+    if (r) { orderUnits([u], 'mine', r.x, r.y, r); G.resLoad[r.id] = (G.resLoad[r.id] || 0) + 1; }
+  }
+  for (const [type, n] of [['u1', 4], ['u2', 3], ['u3', 2], ['u4', 1], ['u5', 2]]) for (let k = 0; k < n; k++) {
+    const a = ca + (Math.random() - 0.5) * 1.6, rd = 6 + Math.random() * 5;
+    const x = hq.x + Math.cos(a) * rd * T, y = hq.y + Math.sin(a) * rd * T;
+    if (!US({race, type}).air && BLOCK[tileOf(y) * MW + tileOf(x)] !== 0) continue;
+    mkUnit(0, type, x, y);
+  }
+  for (const e of G.ents) if (e.k !== 'r') e.invul = 1;
+  G.demoT = 4; G.demoHQ = hq; G.demoA = ca;
+  EXP.fill(1); creepInit();
+  cam.z = 1; cam.x = hq.x; cam.y = hq.y;
+  setSel([]); setMode(null); G.place = null;
+  $('menu').classList.add('demo');
+  applyLayout(); updateFog();
+}
+// every second: troops stroll around the base, aircraft circle it, idle miners go back to work
+function demoTick() {
+  const hq = G.demoHQ; if (!hq) return;
+  G.demoT -= 1;
+  for (const u of G.ents) {
+    if (u.dead || u.k !== 'u' || u.owner !== 0) continue;
+    const st = US(u);
+    if (st.worker) {
+      if (u.o.t === 'idle') { const r = nearestRes(u.x, u.y, null, 18 * T); if (r) orderUnits([u], 'mine', r.x, r.y, r); }
+      continue;
+    }
+    if (u.o.t === 'idle' && Math.random() < (st.air ? 0.5 : 0.18)) {
+      const a = st.air ? Math.atan2(u.y - hq.y, u.x - hq.x) + 0.9 : G.demoA + (Math.random() - 0.5) * 2.2, rd = st.air ? 7 : 5 + Math.random() * 6;
+      const x = clamp(hq.x + Math.cos(a) * rd * T, 2 * T, (MW - 2) * T), y = clamp(hq.y + Math.sin(a) * rd * T, 2 * T, (MH - 2) * T);
+      orderUnits([u], 'move', x, y);
+    }
+  }
+  // now and then a new unit rolls out of a factory (oldest troops retire to keep numbers steady)
+  if (G.demoT <= 0) {
+    G.demoT = 14 + Math.random() * 10;
+    const fac = G.ents.filter(b => b.k === 'b' && !b.dead && b.built && !b.q.length && ['barracks', 'factory', 'air'].includes(b.type));
+    if (fac.length) {
+      const b = fac[Math.random() * fac.length | 0], opts = BS(b).trains || [];
+      if (opts.length) b.q.push({u: opts[Math.random() * opts.length | 0], t: 0, on: 1});
+    }
+    const army = G.ents.filter(e => e.k === 'u' && !e.dead && !US(e).worker);
+    if (army.length > 16) { army[0].dead = 1; G.dirty = true; }
+  }
+  for (const e of G.ents) if (e.k === 'u' && !e.invul) e.invul = 1;
+}
+// keep the base framed in the space under the menu box, drifting slowly
+function demoCam(snap) {
+  const hq = G.demoHQ; if (!hq) return;
+  // the open part of the screen: below the menu box in portrait, to its right in landscape
+  const el = $('mMain'), box = el.getBoundingClientRect(), shown = !el.classList.contains('hidden') && !$('menu').classList.contains('hidden');
+  let x0 = 0, y0 = 0;
+  if (shown) { if (box.right < CW * 0.62) x0 = box.right; else y0 = Math.min(box.bottom, CHh * 0.62); }
+  const w = CW - x0, h = CHh - y0;
+  const z = clamp(Math.min(w, h * 1.1) / (15 * T), 0.5, 1.1);
+  const t = performance.now() / 1000;
+  // aim between the HQ and its mineral field so the miners' trips stay in view
+  const fx = hq.x - Math.cos(G.demoA) * 2.6 * T, fy = hq.y - Math.sin(G.demoA) * 2.6 * T;
+  const tx = fx + Math.sin(t * 0.07) * 1.5 * T - (x0 + w / 2 - CW / 2) / z, ty = fy + Math.cos(t * 0.05) * T - (y0 + h / 2 - CHh / 2) / z;
+  if (snap) { cam.z = z; cam.x = tx; cam.y = ty; }
+  else { cam.z += (z - cam.z) * 0.05; cam.x += (tx - cam.x) * 0.02; cam.y += (ty - cam.y) * 0.02; }
 }
 
 /* ============================== TRAINING CAMPAIGN ============================== */
@@ -4379,7 +4502,7 @@ $('sList').addEventListener('click', e => {
     else renderSlots();
   } else if (has) { audioUnlock(); if (!loadGame(k)) renderSlots(); }
 });
-$('sBack').addEventListener('click', () => { $('slots').classList.add('hidden'); if (G) refreshPauseLabels(); else refreshMenuSaves(); });
+$('sBack').addEventListener('click', () => { $('slots').classList.add('hidden'); if (G && !G.demo) refreshPauseLabels(); else refreshMenuSaves(); });
 function refreshMenuSaves() { const any = hasSave(); $('mContinue').classList.toggle('hidden', !any); $('mLoad').classList.toggle('hidden', !any); }
 $('pLayout').addEventListener('click', () => { const ks = ['auto', 'portrait', 'landscape']; PREF.layout = ks[(ks.indexOf(PREF.layout) + 1) % 3]; savePrefs(); applyLayout(); refreshPauseLabels(); uiDirty(); });
 $('pSound').addEventListener('click', () => { PREF.sound = !PREF.sound; savePrefs(); refreshPauseLabels(); });
@@ -4393,7 +4516,8 @@ function showMenu() {
   $('pause').classList.add('hidden'); $('over').classList.add('hidden'); $('menu').classList.remove('hidden');
   $('mMain').classList.remove('hidden'); $('mSetup').classList.add('hidden');
   refreshMenuSaves();
-  menuAnim = true;
+  if (!G || !G.demo) { try { startDemo(); } catch (e) { console.error(e); G = null; $('menu').classList.remove('demo'); applyLayout(); } }
+  menuAnim = !G;
 }
 // animated menu background: starfield + alien planet
 const MB = {stars: []};
@@ -4431,9 +4555,12 @@ function frame(now) {
     if (G) {
       render();
       uiTimer -= dt;
-      if (uiTimer <= 0) { uiTimer = 0.2; renderPanel(); updateTop(); renderMinimap(); }
-      if (G.set.tut && !G.over) tutTick(dt);
-      else updateDyn();
+      if (G.demo) demoCam(false);
+      else {
+        if (uiTimer <= 0) { uiTimer = 0.2; renderPanel(); updateTop(); renderMinimap(); }
+        if (G.set.tut && !G.over) tutTick(dt);
+        else updateDyn();
+      }
     }
   }
   if (menuAnim && !$('menu').classList.contains('hidden')) menuRender();
