@@ -306,6 +306,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <p><b>Command:</b> with units selected, tap the ground to move, tap an enemy to attack, or tap minerals/crystals with workers to harvest. Use <b>Attack</b> to attack-move and <b>Patrol</b> to guard a route.</p>
     <p><b>Economy:</b> workers carry minerals and energy crystals back to your main base or a depot. Power buildings raise your population cap and generate energy. Resource fields run out, so expand.</p>
     <p><b>Build:</b> tap <b>Build</b>, choose a structure, tap the map to position it, then <b>Confirm</b>. A worker walks over and builds it. Buildings must be inside your territory (near your buildings); depots and new bases can go anywhere you've explored. Select a finished building and tap <b>Sell</b> twice to remove it for half its cost (less if it is damaged); your last command center can't be sold. With workers selected, tap a damaged building to repair it for free.</p>
+    <p><b>Battleships:</b> Humans, Robots and the Ecliptic can upgrade their air building (select it, tap <b>Battleship Upgrade</b>). The refit takes four times as long as building a flyer and the building builds nothing meanwhile, but afterwards it can also build a huge capital ship: the Battlecruiser, Iron Dreadnought or Sun Dreadnought.</p>
     <p><b>Repair units:</b> with workers selected, tap one of your damaged units. The workers follow it and patch it up, twice as fast as training a new one. A full repair costs the same as training the unit, paid as its health comes back.</p>
     <p><b>Desert World:</b> build on rock plateaus; open dunes can't hold structures. <b>Sand dragons</b> burrow under the dunes and hunt ground units on the sand. Watch for the red warning ring and run! Flyers and units on rock are safe. A surfaced dragon can be killed for a big mineral bounty.</p>
     <p><b>Forest World:</b> giant trees block movement, so follow the dirt trails. Fern thickets slow ground units and cannot hold buildings. Each overgrown temple has an <b>Ancient Shrine</b> at its heart: keep combat troops beside it, with no enemies nearby, for 8 seconds to claim it. A shrine gives its owner +2 energy per second and heals their troops close by. Rival clans will try to take them too.</p>
@@ -393,7 +394,8 @@ const RACES = {
       u2: {name: 'Heavy Trooper', hp: 150, armor: 3, dmg: 15, range: 120, cd: 1.25, speed: 44, sight: 8, cost: [100, 25], time: 22, sup: 2, r: 10, proj: 'bullet', hitsAir: 1, desc: 'Slow, heavily armored infantry.'},
       u3: {name: 'Scout Vehicle', hp: 95, armor: 1, dmg: 7, range: 140, cd: 0.5, speed: 128, sight: 12, cost: [75, 0], time: 16, sup: 2, r: 11, proj: 'bullet', desc: 'Fast reconnaissance vehicle. Long sight.'},
       u4: {name: 'Siege Tank', hp: 190, armor: 3, dmg: 42, range: 290, cd: 2.6, speed: 40, sight: 10, cost: [150, 75], time: 30, sup: 3, r: 13, proj: 'shell', splash: 40, vsB: 1.7, desc: 'Long-range artillery. Wrecks buildings.'},
-      u5: {name: 'Combat Drone', hp: 85, armor: 0, dmg: 9, range: 130, cd: 0.7, speed: 112, sight: 9, cost: [100, 50], time: 20, sup: 2, r: 10, proj: 'laser', air: 1, hitsAir: 1, desc: 'Automated flyer. Crosses any terrain.'}
+      u5: {name: 'Combat Drone', hp: 85, armor: 0, dmg: 9, range: 130, cd: 0.7, speed: 112, sight: 9, cost: [100, 50], time: 20, sup: 2, r: 10, proj: 'laser', air: 1, hitsAir: 1, desc: 'Automated flyer. Crosses any terrain.'},
+      u6: {name: 'Battlecruiser', hp: 560, armor: 3, dmg: 36, range: 200, cd: 1.6, speed: 66, sight: 11, cost: [300, 200], time: 45, sup: 6, r: 21, proj: 'shell', splash: 26, vsB: 1.4, air: 1, hitsAir: 1, ship: 1, desc: 'Heavy capital ship with twin cannon turrets. Needs the Battleship upgrade.'}
     }
   },
   alien: {
@@ -429,7 +431,8 @@ const RACES = {
       u2: {name: 'Assault Bot', hp: 95, armor: 2, dmg: 9, range: 140, cd: 0.9, speed: 56, sight: 8, cost: [75, 10], time: 16, sup: 2, r: 9, proj: 'laser', hitsAir: 1, desc: 'Durable laser infantry. Hits air.'},
       u3: {name: 'Spider Walker', hp: 125, armor: 2, dmg: 12, range: 120, cd: 0.7, speed: 102, sight: 9, cost: [100, 25], time: 18, sup: 2, r: 10, proj: 'laser', desc: 'Fast mechanical skirmisher.'},
       u4: {name: 'Heavy Mech', hp: 390, armor: 5, dmg: 28, range: 225, cd: 1.6, speed: 36, sight: 10, cost: [200, 100], time: 34, sup: 4, r: 16, proj: 'missile', splash: 30, vsB: 1.4, hitsAir: 1, desc: 'Walking fortress with missile pods.'},
-      u5: {name: 'Destroyer Drone', hp: 125, armor: 2, dmg: 17, range: 150, cd: 1.2, speed: 96, sight: 9, cost: [125, 75], time: 24, sup: 3, r: 13, proj: 'laser', air: 1, vsB: 1.3, desc: 'Flying gunship. Strong vs ground.'}
+      u5: {name: 'Destroyer Drone', hp: 125, armor: 2, dmg: 17, range: 150, cd: 1.2, speed: 96, sight: 9, cost: [125, 75], time: 24, sup: 3, r: 13, proj: 'laser', air: 1, vsB: 1.3, desc: 'Flying gunship. Strong vs ground.'},
+      u6: {name: 'Iron Dreadnought', hp: 640, armor: 4, dmg: 42, range: 190, cd: 1.8, speed: 60, sight: 11, cost: [325, 200], time: 48, sup: 6, r: 22, proj: 'laser', splash: 22, vsB: 1.6, air: 1, hitsAir: 1, ship: 1, desc: 'Armored flying fortress with a heavy beam cannon. Needs the Battleship upgrade.'}
     }
   },
   crystal: {
@@ -501,7 +504,8 @@ const RACES = {
       u2: {name: 'Guardian', hp: 390, armor: 5, dmg: 22, range: 20, cd: 1.1, speed: 50, sight: 8, cost: [175, 50], time: 30, sup: 3, r: 12, proj: 'melee', splash: 14, desc: 'Heavy armored shield bearer.'},
       u3: {name: 'Orbital Guardian', hp: 230, armor: 3, dmg: 32, range: 265, cd: 1.6, speed: 56, sight: 11, cost: [200, 100], time: 32, sup: 3, r: 12, proj: 'laser', vsB: 1.2, hitsAir: 1, desc: 'Advanced long-range golden lancer.'},
       u4: {name: 'Titan Colossus', hp: 1150, armor: 7, dmg: 62, range: 215, cd: 1.8, speed: 32, sight: 10, cost: [400, 250], time: 55, sup: 8, r: 21, proj: 'laser', splash: 36, vsB: 1.6, hitsAir: 1, desc: 'Giant mechanical warrior. Nearly unstoppable.'},
-      u5: {name: 'Solar Destroyer', hp: 310, armor: 3, dmg: 30, range: 170, cd: 1.3, speed: 92, sight: 10, cost: [250, 150], time: 34, sup: 5, r: 15, proj: 'orb', splash: 22, vsB: 1.4, air: 1, hitsAir: 1, desc: 'Powerful golden flying warship.'}
+      u5: {name: 'Solar Destroyer', hp: 310, armor: 3, dmg: 30, range: 170, cd: 1.3, speed: 92, sight: 10, cost: [250, 150], time: 34, sup: 5, r: 15, proj: 'orb', splash: 22, vsB: 1.4, air: 1, hitsAir: 1, desc: 'Powerful golden flying warship.'},
+      u6: {name: 'Sun Dreadnought', hp: 820, armor: 4, dmg: 52, range: 210, cd: 1.8, speed: 58, sight: 12, cost: [450, 300], time: 55, sup: 8, r: 23, proj: 'orb', splash: 32, vsB: 1.5, air: 1, hitsAir: 1, ship: 1, desc: 'Colossal golden warship powered by a captive sun. Needs the Battleship upgrade.'}
     }
   },
   corrupt: {
@@ -1168,9 +1172,27 @@ function canTrain(b, utype) {
   const p = G.players[b.owner], st = RACES[b.race].units[utype];
   if (!b.built) return 'Still under construction';
   if (st.req && !hasBuilt(b.owner, st.req)) return 'Requires ' + RACES[b.race].bn[st.req];
+  if (st.ship && !b.bship) return 'Needs the Battleship upgrade';
+  if (b.ug) return 'Upgrading: production halted';
   if (b.q.length >= QMAX) return 'Queue is full (' + QMAX + ' max)';
   if (p.min < st.cost[0]) return 'Not enough minerals';
   if (p.en < st.cost[1]) return 'Not enough energy';
+  return '';
+}
+// Battleship upgrade (Humans, Robots, Ecliptic): the air building stops all production for 4x a flyer's build time,
+// then it can also build that civilization's battleship (unit u6).
+const shipUpCost = () => [200, 150];
+const canShipUp = b => b.type === 'air' && !!RACES[b.race].units.u6 && !b.bship;
+const trainsOf = b => (BS(b).trains || []).concat(b.bship && RACES[b.race].units.u6 ? ['u6'] : []);
+function startShipUp(b) {
+  const p = G.players[b.owner], c = shipUpCost();
+  if (!b.built) return 'Still under construction';
+  if (!canShipUp(b)) return 'Already upgraded';
+  if (b.ug) return 'Already upgrading';
+  if (p.min < c[0]) return 'Not enough minerals';
+  if (p.en < c[1]) return 'Not enough energy';
+  p.min -= c[0]; p.en -= c[1];
+  b.ug = {t: 0, time: RACES[b.race].units.u5.time * 4};
   return '';
 }
 function enqueue(b, utype) {
@@ -1187,6 +1209,7 @@ function sellBuilding(b) {
   const p = G.players[b.owner], v = sellValue(b);
   for (let i = b.q.length - 1; i >= 0; i--) cancelQueue(b, i); // queued units are refunded in full
   if (b.res) { const c = upCost(b.res.lv); p.min += c[0]; p.en += c[1]; b.res = null; }
+  if (b.ug) { const c = shipUpCost(); p.min += c[0]; p.en += c[1]; b.ug = null; }
   p.min += v[0]; p.en += v[1];
   if (inView(b.x, b.y)) { explode(b.x, b.y, 18, false, 'sand'); floatText(b.x, b.y - 20, '+' + v[0] + (v[1] ? ' +' + v[1] + '⚡' : ''), '#9ef0ff'); }
   b.dead = 1; G.dirty = true; G.byId.delete(b.id); setBlock(b, 0);
@@ -1552,6 +1575,14 @@ function updateBuilding(b, dt) {
   // Corruption structures only work while they stand on infection
   b.nocreep = R.creep && b.type !== 'hq' && b.type !== 'depot' && CREEP && CREEP[tileOf(b.y) * MW + tileOf(b.x)] !== b.owner + 1 ? 1 : 0;
   if (b.nocreep) return;
+  if (b.ug) {
+    b.ug.t += dt * (G.set.tut ? 3 : 1);
+    if (b.ug.t >= b.ug.time) {
+      b.ug = null; b.bship = 1;
+      if (b.owner === 0) { toast(BS(b).name + ' upgraded: ' + RACES[b.race].units.u6.name + 's can now be built!', 'good'); sfx('build'); uiDirty(); }
+    }
+    return; // the whole building is busy refitting: nothing is built meanwhile
+  }
   if (!b.res && b.rq && b.rq.length) resQueueTick(b);
   if (b.res) {
     b.res.t += dt * (G.set.tut ? 3 : 1);
@@ -1608,7 +1639,7 @@ function setAuto(b, on) {
   if (!on) { b.auto = null; return; }
   const tpl = [];
   for (const q of b.q) if (!tpl.includes(q.u)) tpl.push(q.u);
-  if (!tpl.length) tpl.push(b.lastU && st.trains.includes(b.lastU) ? b.lastU : st.trains[0]);
+  if (!tpl.length) tpl.push(b.lastU && trainsOf(b).includes(b.lastU) ? b.lastU : st.trains[0]);
   b.auto = {on: 1, tpl, i: 0, paused: '', starve: 0, graceT: 0};
   autoQueueTick(0);
 }
@@ -1889,13 +1920,15 @@ function aiTick(p) {
     }
     if (best) aiBuild(p, 'depot', {x: (best.tx + .5) * T, y: (best.ty + .5) * T}, workers, true);
   }
+  // battleship refit once the economy can afford it
+  for (const b of mine) if (b.k === 'b' && b.built && canShipUp(b) && !b.ug && b.q.length <= 1 && p.min > 550 && p.en > 300 && G.time > 600 && Math.random() < 0.15) startShipUp(b);
   // army production
   const prod = mine.filter(e => e.k === 'b' && e.built && BS(e).trains && e.type !== 'hq');
   for (const b of prod) {
     if (b.q.length >= (D.gap ? 1 : 2) || army.length >= D.max + (D.extra ?? 10) || p.sup + 4 > p.cap || G.time < (b.aiGap || 0)) continue;
-    const opts = BS(b).trains.filter(u => !canTrain(b, u));
+    const opts = trainsOf(b).filter(u => !canTrain(b, u));
     if (opts.length && p.min > 60) {
-      const pref = P.pref || {}, tot = opts.reduce((n, k) => n + (pref[k] || 1), 0); let roll = Math.random() * tot, pick = opts[0];
+      const pref = Object.assign({u6: 3}, P.pref || {}), tot = opts.reduce((n, k) => n + (pref[k] || 1), 0); let roll = Math.random() * tot, pick = opts[0];
       for (const k of opts) { roll -= pref[k] || 1; if (roll <= 0) { pick = k; break; } }
       enqueue(b, pick); b.aiGap = G.time + (D.gap || 0);
     }
@@ -2673,6 +2706,7 @@ const DRAWB = {
 
 function drawUnitShape(c, race, type, team, tm, an, aim, carry) {
   if (race === 'wild') { drawDragonHead(c, 20, 0.8, tm); return; }
+  if (type === 'u6') { drawBattleship(c, race, team, tm, aim, RACES[race].col); return; }
   if (DRAWU[race]) { DRAWU[race](c, type, team, tm, an, aim, carry, RACES[race].col); return; }
   const C = RACES[race].col, ph = an * 0.35;
   if (race === 'human') {
@@ -2810,6 +2844,36 @@ function drawUnitShape(c, race, type, team, tm, an, aim, carry) {
         circ(c, 4, 0, 2, C.l2); c.fillStyle = team; c.fillRect(-4, -1.5, 3, 3);
         break;
     }
+  }
+}
+
+// capital ships: about twice the length of the flyers, each in its civilization's style
+function drawBattleship(c, race, team, tm, aim, C) {
+  const pulse = 0.6 + 0.4 * Math.sin(tm * 4);
+  if (race === 'human') { // Battlecruiser: long grey hull, olive deck, bridge tower, two cannon turrets, blue engines
+    for (const s of [-1, 1]) { glow(c, -25, s * 7, 9, C.l, 0.7 * pulse); circ(c, -24, s * 7, 2.6, '#cfefff'); }
+    poly(c, [30, 0, 20, -9, -4, -12, -22, -14, -26, -8, -26, 8, -22, 14, -4, 12, 20, 9], C.m2, '#2a2f34', 1.6);
+    poly(c, [24, 0, 16, -5, -18, -7, -22, 0, -18, 7, 16, 5], C.a);
+    for (const s of [-1, 1]) poly(c, [-6, s * 11, -16, s * 21, -22, s * 20, -18, s * 12], '#4a5158', '#2a2f34', 1);
+    rrf(c, -12, -4, 10, 8, 2, '#3a4046'); c.fillStyle = C.l; c.fillRect(-4, -3, 1.6, 6);
+    c.fillStyle = team; c.fillRect(-20, -2, 5, 4); line(c, 0, -8, 18, -5, 'rgba(255,255,255,.18)', 1);
+    for (const tx of [14, 4]) { c.save(); c.translate(tx, 0); c.rotate(aim); for (const s of [-1.6, 1.6]) rrf(c, 0, s - 1, 11, 2, 0.8, '#262a2e'); circ(c, 0, 0, 4.2, C.m); circ(c, 0, 0, 2.2, '#5d656d'); c.restore(); }
+    circ(c, 26, 0, 1.4, Math.sin(tm * 5) > 0 ? '#ff4040' : '#552');
+  } else if (race === 'robot') { // Iron Dreadnought: dark armored wedge, orange thruster banks, heavy beam cannon
+    for (const y of [-9, 0, 9]) { glow(c, -25, y, 8, C.l, 0.8 * pulse); circ(c, -23, y, 2.2, '#ffd2a0'); }
+    poly(c, [30, 0, 12, -16, -16, -18, -24, -11, -24, 11, -16, 18, 12, 16], C.a, C.m, 1.8);
+    poly(c, [20, 0, 6, -9, -14, -10, -18, 0, -14, 10, 6, 9], '#2b2f35', C.m2, 1);
+    for (const s of [-1, 1]) { rrf(c, -10, s * 13 - 2, 14, 4, 1, C.m2); c.fillStyle = C.l2; c.globalAlpha = pulse; c.fillRect(-8, s * 13 - 1, 10, 2); c.globalAlpha = 1; }
+    c.save(); c.rotate(aim * 0.3); rrf(c, 0, -3, 26, 6, 2, '#1a1d21'); c.fillStyle = C.l2; c.fillRect(22, -1.5, 5, 3); glow(c, 27, 0, 6, C.l2, pulse * 0.8); c.restore();
+    circ(c, -4, 0, 5, C.m2); circ(c, -4, 0, 2.6, C.l2); c.fillStyle = team; c.fillRect(-20, -2, 4, 4);
+  } else { // Ecliptic Sun Dreadnought: golden crescent hull around a captive sun
+    glow(c, 0, 0, 30, C.l, 0.25 * pulse);
+    poly(c, [32, 0, 14, -10, -2, -22, -24, -24, -14, -10, -18, 0, -14, 10, -24, 24, -2, 22, 14, 10], C.a, C.m2, 2);
+    poly(c, [24, 0, 10, -6, -6, -14, -12, -8, -12, 8, -6, 14, 10, 6], C.b, C.m2, 1);
+    for (const s of [-1, 1]) { line(c, -4, s * 16, -20, s * 21, C.m2, 2); glow(c, -22, s * 21, 6, C.l, pulse); }
+    const g = c.createRadialGradient(0, 0, 1, 0, 0, 9); g.addColorStop(0, '#fffbe6'); g.addColorStop(0.5, C.l); g.addColorStop(1, 'rgba(255,170,30,0)'); circ(c, 0, 0, 9, g);
+    c.strokeStyle = C.l; c.globalAlpha = 0.6; c.lineWidth = 1; c.beginPath(); c.arc(0, 0, 12 + Math.sin(tm * 3) * 1.5, 0, TAU); c.stroke(); c.globalAlpha = 1;
+    circ(c, 0, 0, 3.6, '#fff8d0'); circ(c, -16, 0, 2.2, team); circ(c, 28, 0, 1.6, '#fff3c0');
   }
 }
 
@@ -3472,6 +3536,12 @@ function render() {
     }
     if (!vis) { c.globalAlpha = 0.45; rrf(c, -s / 2, -s / 2, s, s, 4, '#000'); c.globalAlpha = 1; }
     if (b.q.length && b.owner === 0) { glow(c, 0, 0, s * 0.5, RACES[b.race].col.l, 0.15 + 0.1 * Math.sin(tm * 4)); }
+    if (b.ug && vis) { // refitting: hazard stripes, sparks and a progress bar
+      c.strokeStyle = 'rgba(255,170,40,.75)'; c.setLineDash([6, 5]); c.lineDashOffset = -tm * 20; c.lineWidth = 2; c.strokeRect(-s / 2 + 3, -s / 2 + 3, s - 6, s - 6); c.setLineDash([]); c.lineDashOffset = 0;
+      if (Math.random() < 0.3) spark(b.x + rnd(-s / 2, s / 2) * 0.8, b.y + rnd(-s / 2, s / 2) * 0.8, '#ffd25a', 2);
+      rrf(c, -s / 2 + 4, s / 2 - 9, s - 8, 5, 2, 'rgba(0,0,0,.6)'); rrf(c, -s / 2 + 5, s / 2 - 8, (s - 10) * b.ug.t / b.ug.time, 3, 1.5, '#ffb030');
+    }
+    if (b.bship && vis) { c.save(); c.translate(s / 2 - 9, -s / 2 + 9); glow(c, 0, 0, 9, '#ffd24a', 0.5); poly(c, [0, -6, 1.8, -1.8, 6, -1.8, 2.6, 1, 3.8, 5.5, 0, 2.8, -3.8, 5.5, -2.6, 1, -6, -1.8, -1.8, -1.8], '#ffd24a', '#7a5200', 1); c.restore(); }
     if (b.shieldT > 0 && b.shield > 0) shieldFx(c, 0, 0, s * 0.72, tm);
     if (b.nocreep && b.owner === 0) { c.fillStyle = 'rgba(255,60,60,.25)'; c.fillRect(-s / 2, -s / 2, s, s); }
     c.restore();
@@ -3681,8 +3751,10 @@ function renderPanel() {
     grid += btn('back', 'Back', {g: '↩'});
   } else if (G.page === 'train') {
     head = headHTML(null, 'Train Units', 'Queued at your least busy building.');
-    for (const k of ['worker', 'u1', 'u2', 'u3', 'u4', 'u5']) {
-      const st = R.units[k], bt = k === 'worker' ? 'hq' : (k === 'u1' || k === 'u2') ? 'barracks' : (k === 'u3' || k === 'u4') ? 'factory' : 'air';
+    for (const k of ['worker', 'u1', 'u2', 'u3', 'u4', 'u5', 'u6']) {
+      const st = R.units[k]; if (!st) continue;
+      const bt = k === 'worker' ? 'hq' : (k === 'u1' || k === 'u2') ? 'barracks' : (k === 'u3' || k === 'u4') ? 'factory' : 'air';
+      if (st.ship && !G.ents.some(e => e.k === 'b' && !e.dead && e.owner === 0 && e.bship)) { grid += btn('t:' + k, st.name, {img: icon(p.race, 'u', k), cost: 'Upgrade ' + R.bn.air, dis: 1}); continue; }
       const need = !hasBuilt(0, bt) ? bt : st.req && !hasBuilt(0, st.req) ? st.req : null;
       const afford = p.min >= st.cost[0] && p.en >= st.cost[1];
       grid += btn('t:' + k, st.name, {img: icon(p.race, 'u', k), cost: need ? 'Needs ' + R.bn[need] : costStr(st.cost), dis: !!need || !afford});
@@ -3706,11 +3778,14 @@ function renderPanel() {
     head = headHTML(icon(b.race, 'b', b.type), st.name, (b.built ? 'HP ' + Math.ceil(b.hp) + '/' + st.hp : 'Under construction') + (st.supply && b.built ? ' · +' + st.supply + ' pop' : '') + (b.q.length ? ' · Queue ' + b.q.length + '/' + QMAX : '') + (b.wait ? ' · <b style="color:#ff7a7a">NEED POPULATION</b>' : '') + (b.nocreep ? ' · <b style="color:#ff7a7a">NEEDS INFECTION</b>' : '') + (st.lab && b.built ? ' · Weapons ' + upLv(0, 'w') + ' · Armor ' + upLv(0, 'a') : '') + (b.auto ? (b.auto.paused ? ' · <b style="color:#ffc24a">AUTO PAUSED</b>' : ' · <b style="color:#5dff8a">AUTO ' + b.auto.tpl.map(k => RACES[b.race].units[k].name).join(' + ') + '</b>') : ''), hpBar(b.hp / st.hp) + (b.built ? '' : '<div class="pbar"><i id="dynProg"></i></div>') +
       (b.res || (b.rq && b.rq.length) ? '<div class="qrow">' + (b.res ? '<button class="qi" data-a="cr"><span style="font-size:20px">' + (b.res.k === 'w' ? '⚔' : '⛨') + '</span><span class="q">' + b.res.lv + '</span><div class="pbar"><i id="dynR"></i></div></button>' : '') +
         (b.rq || []).map((k, i) => '<button class="qi" data-a="crq:' + i + '"><span style="font-size:20px;opacity:.75">' + (k === 'w' ? '⚔' : '⛨') + '</span><span class="q">' + resLvAt(b, i) + '</span></button>').join('') + '</div>' : '') +
+      (b.ug ? '<div class="sub" style="color:#ffd27a">UPGRADING TO BUILD ' + RACES[b.race].units.u6.name.toUpperCase() + 'S · production halted</div><div class="pbar"><i id="dynU"></i></div>' : '') +
       (b.rwait === 'res' ? '<div class="sub" style="color:#ff9a6a">Next upgrade waiting for resources</div>' : '') +
       (b.q.length ? '<div class="qrow">' + b.q.map((q, i) => '<button class="qi" data-a="cq:' + i + '"><img src="' + icon(b.race, 'u', q.u) + '">' + (i === 0 ? '<div class="pbar"><i id="dynQ"></i></div>' : '') + '</button>').join('') + '</div>' : ''));
     if (!b.built) grid = btn('cancelSite', 'Cancel', {g: '✕', cls: 'red', cost: 'refund 75%'});
     else {
-      for (const k of st.trains || []) { const u = RACES[b.race].units[k], why = canTrain(b, k), n = b.q.filter(q => q.u === k).length; grid += btn('q:' + k, u.name, {img: icon(b.race, 'u', k), cost: costStr(u.cost), dis: !!why, q: n ? '×' + n : ''}); }
+      if (b.ug) grid += btn('cug', 'Cancel Upgrade', {g: '✕', cls: 'red', cost: 'refund'});
+      else if (canShipUp(b)) { const c = shipUpCost(), u6 = RACES[b.race].units.u6; grid += btn('ug', 'Battleship Upgrade', {img: icon(b.race, 'u', 'u6'), cost: costStr(c) + ' · ' + Math.round(RACES[b.race].units.u5.time * 4) + 's', dis: p.min < c[0] || p.en < c[1], cls: 'hot'}); }
+      if (!b.ug) for (const k of trainsOf(b)) { const u = RACES[b.race].units[k], why = canTrain(b, k), n = b.q.filter(q => q.u === k).length; grid += btn('q:' + k, u.name, {img: icon(b.race, 'u', k), cost: costStr(u.cost), dis: !!why, q: n ? '×' + n : ''}); }
       if (st.trains) grid += btn('auto', b.auto ? 'Auto: On' : 'Auto Queue', {g: '♻', cls: b.auto ? (b.auto.paused ? 'red' : 'grn') : ''}) + btn('rally', 'Rally', {g: '⚑'});
       if (b.type === 'hq') grid += btn('build', 'Build', {g: '🏗'});
       if (st.lab) for (const k of ['w', 'a']) {
@@ -3744,6 +3819,7 @@ function updateDyn() {
   if (sel.length === 1 && sel[0].k === 'b' && sel[0].owner === 0) {
     const b = sel[0], pr = $('dynProg'), q = $('dynQ');
     if (pr) pr.style.width = Math.round(b.prog * 100) + '%';
+    const ug = $('dynU'); if (ug && b.ug) ug.style.width = Math.round(b.ug.t / b.ug.time * 100) + '%';
     const rq = $('dynR'); if (rq && b.res) rq.style.width = Math.round(b.res.t / b.res.time * 100) + '%';
     if (q && b.q[0]) q.style.width = Math.round(b.q[0].t / RACES[b.race].units[b.q[0].u].time * 100) + '%';
   }
@@ -3903,14 +3979,16 @@ function act(a) {
     }
     case 't': {
       const bt = arg === 'worker' ? 'hq' : (arg === 'u1' || arg === 'u2') ? 'barracks' : (arg === 'u3' || arg === 'u4') ? 'factory' : 'air';
-      const bs = G.ents.filter(e => e.k === 'b' && !e.dead && e.owner === 0 && e.type === bt && e.built);
-      if (!bs.length) { toast('Requires a ' + R.bn[bt], 'bad'); break; }
+      const bs = G.ents.filter(e => e.k === 'b' && !e.dead && e.owner === 0 && e.type === bt && e.built && !e.ug && (!R.units[arg].ship || e.bship));
+      if (!bs.length) { toast(R.units[arg].ship ? 'Needs an upgraded ' + R.bn[bt] + ' (Battleship Upgrade)' : G.ents.some(e => e.k === 'b' && !e.dead && e.owner === 0 && e.type === bt && e.ug) ? 'The ' + R.bn[bt] + ' is busy upgrading' : 'Requires a ' + R.bn[bt], 'bad'); break; }
       bs.sort((a, b) => a.q.length - b.q.length);
       const why = enqueue(bs[0], arg);
       if (why) toast(why, 'bad'); else toast(R.units[arg].name + ' queued at ' + R.bn[bt]);
       break;
     }
     case 'q': { const b = selEnts()[0]; if (b) { const why = enqueue(b, arg); if (why) toast(why, 'bad'); } break; }
+    case 'ug': { const b = selEnts()[0]; if (b) { const why = startShipUp(b); if (why) toast(why, 'bad'); else toast(BS(b).name + ' refitting for ' + R.units.u6.name + 's. No units are built until it finishes (' + Math.round(b.ug.time) + 's).'); uiDirty(); } break; }
+    case 'cug': { const b = selEnts()[0]; if (b && b.ug) { const c = shipUpCost(); p.min += c[0]; p.en += c[1]; b.ug = null; toast('Upgrade cancelled'); uiDirty(); } break; }
     case 'cq': { const b = selEnts()[0]; if (b) cancelQueue(b, +arg); break; }
     case 'r': { const b = selEnts()[0]; if (b) { const lv = resNext(0, arg), why = queueResearch(b, arg); if (why) toast(why, 'bad'); else { resQueueTick(b); toast((arg === 'w' ? 'Weapons ' : 'Armor ') + lv + (b.res && b.res.k === arg && b.res.lv === lv ? ' researching' : ' queued')); } } break; }
     case 'crq': { const b = selEnts()[0]; if (b && b.rq) { const i = +arg, k = b.rq[i]; if (k) { b.rq.splice(i, 1); toast((k === 'w' ? 'Weapons' : 'Armor') + ' upgrade removed from queue'); } } break; }
@@ -4524,7 +4602,7 @@ function demoTick() {
     G.demoT = 14 + Math.random() * 10;
     const fac = G.ents.filter(b => b.k === 'b' && !b.dead && b.built && !b.q.length && ['barracks', 'factory', 'air'].includes(b.type));
     if (fac.length) {
-      const b = fac[Math.random() * fac.length | 0], opts = BS(b).trains || [];
+      const b = fac[Math.random() * fac.length | 0], opts = trainsOf(b);
       if (opts.length) b.q.push({u: opts[Math.random() * opts.length | 0], t: 0, on: 1});
     }
     const army = G.ents.filter(e => e.k === 'u' && !e.dead && !US(e).worker);
@@ -4686,7 +4764,7 @@ function buildSetup() {
   $('raceDesc').innerHTML = '<div class="rcon" style="border-color:' + R.col.l + '66"><div class="rh"><img src="' + icon(SETUP.race, 'b', 'hq') + '"><div><div class="rt" style="color:' + R.col.l + '">' + R.short + '</div><div class="rs">' + R.name + '</div></div></div>' +
     '<div style="font-size:12.5px;line-height:1.35;margin-bottom:4px">' + R.desc.replace(/^<b>[^<]*<\/b>\s*/, '').replace(/\s*Ability:.*$/, '') + '</div>' +
     [['Economy', R.econ], ['Military', R.mil], ['Weakness', R.weak], ['Ability', '<b>' + R.ab.name + '</b>: ' + R.ab.desc]].map(x => '<div class="rrow"><span>' + x[0] + '</span><div>' + x[1] + '</div></div>').join('') +
-    '<div class="roster">' + ['worker', 'u1', 'u2', 'u3', 'u4', 'u5'].map(k => '<img title="' + R.units[k].name + '" src="' + icon(SETUP.race, 'u', k) + '">').join('') + '</div></div>';
+    '<div class="roster">' + ['worker', 'u1', 'u2', 'u3', 'u4', 'u5', 'u6'].filter(k => R.units[k]).map(k => '<img title="' + R.units[k].name + '" src="' + icon(SETUP.race, 'u', k) + '">').join('') + '</div></div>';
   $('planetDesc').innerHTML = PLANETS[SETUP.planet].desc;
   const un = unlockedLevel(); SETUP.level = Math.min(Math.max(1, SETUP.level || 1), un);
   $('lvlSeg').innerHTML = LEVELS.map((L, i) => '<button data-v="' + (i + 1) + '"' + (i + 1 > un ? ' disabled' : '') + '>' + (i + 1 > un ? '🔒' : i + 1) + '</button>').join('');
