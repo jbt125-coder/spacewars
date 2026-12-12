@@ -306,6 +306,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <p><b>Command:</b> with units selected, tap the ground to move, tap an enemy to attack, or tap minerals/crystals with workers to harvest. Use <b>Attack</b> to attack-move and <b>Patrol</b> to guard a route.</p>
     <p><b>Economy:</b> workers carry minerals and energy crystals back to your main base or a depot. Power buildings raise your population cap and generate energy. Resource fields run out, so expand.</p>
     <p><b>Build:</b> tap <b>Build</b>, choose a structure, tap the map to position it, then <b>Confirm</b>. A worker walks over and builds it. Buildings must be inside your territory (near your buildings); depots and new bases can go anywhere you've explored. Select a finished building and tap <b>Sell</b> twice to remove it for half its cost (less if it is damaged); your last command center can't be sold. With workers selected, tap a damaged building to repair it for free.</p>
+    <p><b>Repair units:</b> with workers selected, tap one of your damaged units. The workers follow it and patch it up, twice as fast as training a new one. A full repair costs the same as training the unit, paid as its health comes back.</p>
     <p><b>Desert World:</b> build on rock plateaus; open dunes can't hold structures. <b>Sand dragons</b> burrow under the dunes and hunt ground units on the sand. Watch for the red warning ring and run! Flyers and units on rock are safe. A surfaced dragon can be killed for a big mineral bounty.</p>
     <p><b>Forest World:</b> giant trees block movement, so follow the dirt trails. Fern thickets slow ground units and cannot hold buildings. Each overgrown temple has an <b>Ancient Shrine</b> at its heart: keep combat troops beside it, with no enemies nearby, for 8 seconds to claim it. A shrine gives its owner +2 energy per second and heals their troops close by. Rival clans will try to take them too.</p>
     <p><b>Lab &amp; upgrades:</b> every civilization's lab building unlocks its elite unit and special ability, and researches <b>Weapons</b> (+10% damage) and <b>Armor</b> (+1) upgrades, three levels each.</p>
@@ -1398,6 +1399,7 @@ function updateUnit(u, dt) {
     }
     case 'mine': mineStep(u, st, dt, spd); break;
     case 'build': buildStep(u, st, dt, spd); break;
+    case 'repair': repairStep(u, dt, spd); break;
   }
   // separation (ground units, not harvesting)
   if (!u.fly && !(o.t === 'mine' || o.t === 'build')) {
@@ -1491,6 +1493,36 @@ function buildStep(u, st, dt, spd) {
     return;
   }
   if (!u.path) { if ((u.o.tries = (u.o.tries || 0) + 1) > 6) { u.o = {t: 'idle'}; return; } setPath(u, b.x, b.y, b); }
+  moveStep(u, dt, spd);
+}
+// Workers repair damaged units: a full repair costs the same as training the unit and takes half its training time.
+// It is paid bit by bit as health comes back; the worker follows the unit if it moves.
+function repairStep(u, dt, spd) {
+  const t = get(u.o.tid), p = G.players[u.owner];
+  const done = msg => {
+    if (msg && u.owner === 0) toast(msg, msg.startsWith('Not') ? 'bad' : 'good');
+    if (msg && u.owner === 0 && !msg.startsWith('Not')) sfx('ready');
+    u.o = {t: 'idle'}; u.path = null;
+    if (u.owner === 0) { staffSites(0); if (isBuilding(u)) return; }
+    if (!autoMine(u)) u.o = {t: 'idle'};
+  };
+  if (!t || t.dead || t.k !== 'u' || t.owner !== u.owner) return done('');
+  const ts = US(t);
+  if (t.hp >= ts.hp) return done(ts.name + ' repaired');
+  if (dist(u.x, u.y, t.x, t.y) <= u.r + t.r + 20) {
+    u.path = null; u.ang = angLerp(u.ang, Math.atan2(t.y - u.y, t.x - u.x), dt * 8); u.anim += dt * 25;
+    const heal = Math.min(ts.hp - t.hp, ts.hp * dt / (ts.time / 2)), f = heal / ts.hp;
+    const cm = ts.cost[0] * f, ce = ts.cost[1] * f;
+    if (p.min < cm || p.en < ce) return done('Not enough ' + (p.min < cm ? 'minerals' : 'energy') + ' to keep repairing');
+    p.min -= cm; p.en -= ce; t.hp += heal;
+    if (Math.random() < dt * 6 && inView(t.x, t.y)) spark(t.x + rnd(-8, 8), t.y + rnd(-8, 8) - (t.fly ? 10 : 0), '#ffd25a', 2);
+    return;
+  }
+  // chase: re-path when the unit has moved away from where we were heading
+  if (!u.path || u.o.lx === undefined || dist(u.o.lx, u.o.ly, t.x, t.y) > 2 * T) {
+    if ((u.o.tries = (u.o.tries || 0) + 1) > 12) return done('');
+    u.o.lx = t.x; u.o.ly = t.y; setPath(u, t.x, t.y);
+  }
   moveStep(u, dt, spd);
 }
 function completeBuilding(b) {
@@ -3996,6 +4028,13 @@ function tap(wx, wy) {
     if (h.k === 'b' && !h.built && us.some(u => US(u).worker)) { orderUnits(us.filter(u => US(u).worker), 'build', h.x, h.y, h); G.marks.push({x: h.x, y: h.y, t: 0.7, c: '#5dff8a'}); toast('Resuming construction of ' + BS(h).name); sfx('ack'); return; }
     if (h.k === 'b' && h.built && BS(h).depot && us.length && us.every(u => US(u).worker && u.carry) && h.hp >= BS(h).hp) { us.forEach(u => { u.o = {t: 'mine', rid: 0, kind: u.ck, ph: 'back', tm: 0, tries: 0}; u.path = null; }); sfx('ack'); return; }
     if (h.k === 'b' && h.built && h.hp < BS(h).hp && us.some(u => US(u).worker)) { orderUnits(us.filter(u => US(u).worker), 'build', h.x, h.y, h); G.marks.push({x: h.x, y: h.y, t: 0.7, c: '#ffd25a'}); toast('Repairing ' + BS(h).name); sfx('ack'); return; }
+    if (h.k === 'u' && h.hp < US(h).hp) {
+      const fixers = us.filter(u => US(u).worker && u !== h);
+      if (fixers.length) {
+        fixers.forEach(u => { u.o = {t: 'repair', tid: h.id, tries: 0}; u.path = null; u.idleT = 0; });
+        G.marks.push({x: h.x, y: h.y, t: 0.7, c: '#ffd25a'}); toast('Repairing ' + US(h).name); sfx('ack'); return;
+      }
+    }
     if (h.k === 'u' && dbl) selectArea(wx, wy);
     else { setSel([h.id]); sfx('sel'); }
     INP.lastTap = {t: now, x: wx, y: wy, own: 1};
