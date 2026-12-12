@@ -63,6 +63,18 @@ button{font:inherit;color:inherit;cursor:pointer}
 #advisor .advB{display:flex;gap:6px}
 #advisor .advB button{flex:1;min-height:44px;border-radius:9px;border:1px solid rgba(255,194,74,.6);background:#2a1d06;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.5px}
 #advisor .advB button.go{background:linear-gradient(#8a5a10,#4a2e05);border-color:#ffc24a}
+#tut{position:absolute;z-index:7;left:8px;top:8px;width:min(calc(100% - 76px),430px);padding:8px 10px;border-radius:12px;border:1px solid #5dff8a;background:linear-gradient(rgba(6,34,18,.95),rgba(3,18,10,.95));box-shadow:0 0 18px rgba(93,255,138,.3);animation:tin .25s ease-out}
+#tut .tutT{display:flex;justify-content:space-between;font-size:11px;letter-spacing:2px;color:#5dff8a;font-weight:800;cursor:pointer}
+#tut .tutN{font-size:15px;font-weight:800;color:#eafff0;margin-top:2px}
+#tut .tutM{font-size:13px;color:#d6f5e0;margin:4px 0 8px;line-height:1.35;max-height:34vh;overflow-y:auto}
+#tut .tutM b{color:#9dffb8}
+#tut .tutB{display:flex;gap:6px}
+#tut .tutB button{flex:1;min-height:40px;border-radius:9px;border:1px solid rgba(93,255,138,.55);background:#0a2a16;font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+#tut .tutB button.go{background:linear-gradient(#1f8a45,#0d4a22);border-color:#5dff8a}
+#tut.min{padding:6px 10px}
+.btn.tut{border-color:#5dff8a;animation:tutp 1s ease-in-out infinite}
+@keyframes tutp{0%,100%{box-shadow:0 0 0 1px #5dff8a,0 0 6px rgba(93,255,138,.5)}50%{box-shadow:0 0 0 3px #5dff8a,0 0 18px rgba(93,255,138,.9)}}
+.rc .trn{position:absolute;top:3px;right:4px;font-size:8px;font-weight:900;color:#5dff8a;letter-spacing:.5px;z-index:2}
 @keyframes tin{from{opacity:0;transform:translateY(-6px)}to{opacity:1}}
 #modeBar{position:absolute;z-index:4;left:50%;transform:translateX(-50%);bottom:10px;padding:7px 14px;border-radius:20px;background:rgba(255,190,40,.92);color:#201400;font-weight:800;font-size:13px;letter-spacing:.5px;pointer-events:none;white-space:nowrap}
 #panel{grid-area:panel;background:linear-gradient(#0a1422,#050a12);border-top:1px solid var(--cy2);padding:6px 6px calc(6px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden}
@@ -99,7 +111,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .qi{position:relative;width:38px;height:38px;border:1px solid var(--cy2);border-radius:6px;background:#08131f;padding:0}
 .qi img{width:30px;height:30px}
 .qi .pbar{position:absolute;left:2px;right:2px;bottom:2px;margin:0;height:4px}
-.ov{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 10px);overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.ov{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-start;justify-content:center;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 10px);overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
 #menu{background:#02040a;align-items:flex-start}
 #menuBg{position:fixed;inset:0;z-index:-1;width:100%;height:100%}
 .mbox{width:100%;max-width:560px;margin:auto;padding:14px;border:1px solid var(--cy2);border-radius:14px;background:rgba(4,10,20,.78);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
@@ -138,7 +150,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .ovbox{width:100%;max-width:420px;padding:16px;border:1px solid var(--cy2);border-radius:14px;background:rgba(4,10,20,.95)}
 #pause,#over,#helpOv{background:rgba(0,0,0,.6)}
 #slots{z-index:30;background:rgba(0,0,0,.8);align-items:flex-start}
-#slots .ovbox{margin:auto;background:#040a14;max-width:460px}
+#slots .ovbox{background:#040a14;max-width:460px}
 @media (orientation:landscape) and (max-height:520px){
   #slots .ovbox{max-width:760px;padding:10px 12px}
   #slots .big{font-size:20px!important}
@@ -162,6 +174,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .slot .sx{width:42px;height:42px;border-radius:9px;border:1px solid rgba(255,90,90,.5);background:rgba(0,0,0,.2);color:#ff8a8a;font-size:15px;font-weight:800;flex:none}
 .slot .sx.arm{background:rgba(255,60,60,.3);color:#fff;font-size:11px}
 .ssub{text-align:center;font-size:12px;color:var(--dim);letter-spacing:1px;margin:2px 0 4px}
+.ov>.ovbox,.ov>.mbox{margin:auto}
 .big{font-size:38px;font-weight:900;text-align:center;letter-spacing:4px}
 .stats{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14px;margin:10px 0}
 </style>
@@ -181,6 +194,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div id="obj"></div>
     <div id="toasts"></div>
     <div id="modeBar" class="hidden"></div>
+    <div id="tut" class="hidden"></div>
     <div id="advisor" class="hidden"><div class="advT">🤖 AI ADVISOR</div><div class="advM" id="advMsg"></div><div class="advB" id="advBtns"></div></div>
     <div id="mmWrap"><canvas id="mm"></canvas><button id="mmClose">✕</button></div>
     <button id="mmToggle">MAP</button>
@@ -246,9 +260,20 @@ button{font:inherit;color:inherit;cursor:pointer}
   </div>
 </div>
 
+<div id="tutOv" class="ov hidden">
+  <div class="ovbox">
+    <div class="big" style="font-size:24px">TRAINING CAMPAIGN</div>
+    <div class="ssub">Pick a clan to learn. Each lesson walks you through its buildings, units, upgrades and special ability against a passive rival on a small random world, with 3× build speed.</div>
+    <div class="races" id="tutCards" style="margin-top:8px"></div>
+    <div class="ssub" id="tutCount" style="margin-top:8px"></div>
+    <button class="mbtn alt" id="tutBack">Back</button>
+  </div>
+</div>
+
 <div id="helpOv" class="ov hidden">
   <div class="ovbox help">
     <div class="big" style="font-size:24px">FIELD MANUAL</div>
+    <button class="mbtn go" id="hTut">🎓 Training Campaign</button>
     <p><b>Camera:</b> drag with one finger to scroll, pinch to zoom, or tap the minimap to jump. Use <b>+ / −</b> to zoom and <b>⌂</b> to return to base.</p>
     <p><b>Select:</b> tap a unit or building. Double-tap on or near your units to select every troop in that small area, mixed types together (miners nearby are left alone). Turn on <b>⬚</b> to drag a box around several units (two fingers still scroll).</p>
     <p><b>Command:</b> with units selected, tap the ground to move, tap an enemy to attack, or tap minerals/crystals with workers to harvest. Use <b>Attack</b> to attack-move and <b>Patrol</b> to guard a route.</p>
@@ -1350,7 +1375,7 @@ function buildStep(u, st, dt, spd) {
   if (edgeDist(u.x, u.y, b) <= u.r + 22) {
     u.path = null; u.ang = angLerp(u.ang, Math.atan2(b.y - u.y, b.x - u.x), dt * 8); u.anim += dt * 25;
     const bst = BS(b);
-    b.prog += dt / bst.time; b.hp = Math.min(bst.hp, b.hp + bst.hp * 0.9 * dt / bst.time);
+    b.prog += dt * (G.set.tut ? 3 : 1) / bst.time; b.hp = Math.min(bst.hp, b.hp + bst.hp * 0.9 * dt / bst.time);
     if (Math.random() < dt * 5 && inView(b.x, b.y)) spark(b.x + rnd(-1, 1) * b.sz * 12, b.y + rnd(-1, 1) * b.sz * 12, RACES[b.race].col.l, 3);
     if (b.prog >= 1) completeBuilding(b);
     return;
@@ -1386,7 +1411,7 @@ function updateBuilding(b, dt) {
   b.nocreep = R.creep && b.type !== 'hq' && b.type !== 'depot' && CREEP && CREEP[tileOf(b.y) * MW + tileOf(b.x)] !== b.owner + 1 ? 1 : 0;
   if (b.nocreep) return;
   if (b.res) {
-    b.res.t += dt;
+    b.res.t += dt * (G.set.tut ? 3 : 1);
     if (b.res.t >= b.res.time) {
       const p = G.players[b.owner]; p.up = p.up || {w: 0, a: 0}; p.up[b.res.k] = b.res.lv;
       if (b.owner === 0) { toast((b.res.k === 'w' ? 'Weapons' : 'Armor') + ' upgraded to level ' + b.res.lv, 'good'); sfx('ready'); }
@@ -1403,7 +1428,7 @@ function updateBuilding(b, dt) {
       }
       it.on = 1; p.sup += ust.sup;
     }
-    it.t += dt;
+    it.t += dt * (G.set.tut ? 3 : 1);
     if (it.t >= ust.time) {
       b.q.shift(); const u = spawnUnit(b, it.u);
       if (b.owner === 0) { sfx('ready'); if (G.time - (G.readyToastT || 0) > 2.5) { toast(ust.name + ' ready'); G.readyToastT = G.time; } }
@@ -3208,6 +3233,7 @@ function render() {
     c.save(); c.globalAlpha = 0.6; c.translate((P.tx + s / 2) * T, (P.ty + s / 2) * T); drawBuildingShape(c, G.players[0].race, P.type, s * T, TEAM[0], tm, 0); c.restore();
     c.strokeStyle = ok ? '#5dff8a' : '#ff5050'; c.lineWidth = 2.5; c.strokeRect(P.tx * T, P.ty * T, s * T, s * T);
   }
+  if (G.set.tut) drawTutMark(c);
   // screen space: drag box
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (INP.box) { const b = INP.box; c.strokeStyle = '#5dff8a'; c.lineWidth = 1.5; c.fillStyle = 'rgba(93,255,138,.12)'; c.fillRect(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1), Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0)); c.strokeRect(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1), Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0)); }
@@ -3249,6 +3275,7 @@ function renderMinimap() {
   if (CYB) for (const sw of G.sweeps) { c.fillStyle = 'rgba(255,40,90,.4)'; c.fillRect(sw.x * k, sw.y * k, sw.w * k, sw.h * k); }
   if (ICE) for (const s of G.storms) { c.fillStyle = 'rgba(230,240,255,.35)'; c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = DPR; c.beginPath(); c.arc(s.x * k, s.y * k, s.r * k, 0, TAU); c.fill(); c.stroke(); }
   for (const p of G.pings) { if (!isVisibleAt(p.x, p.y) && !EXP[tileOf(p.y) * MW + tileOf(p.x)]) continue; const f = (t - p.t) % 1; c.strokeStyle = 'rgba(255,70,50,' + (1 - f) + ')'; c.lineWidth = 1.5 * DPR; c.beginPath(); c.arc(p.x * k, p.y * k, (3 + f * 8) * DPR, 0, TAU); c.stroke(); }
+  if (G.set.tut) { const m = tutMarkPos(); if (m) { const f = performance.now() / 1000 % 1; c.strokeStyle = '#5dff8a'; c.lineWidth = 2 * DPR; c.beginPath(); c.arc(m.x * k, m.y * k, (4 + f * 7) * DPR, 0, TAU); c.stroke(); } }
   const hw = CW / 2 / cam.z, hh = CHh / 2 / cam.z;
   c.strokeStyle = '#fff'; c.lineWidth = DPR; c.strokeRect((cam.x - hw) * k, (cam.y - hh) * k, hw * 2 * k, hh * 2 * k);
 }
@@ -3383,7 +3410,7 @@ function updateTop() {
   const p = G.players[0];
   $('rMin').textContent = fmt(p.min); $('rEn').textContent = fmt(p.en);
   $('rPop').textContent = p.sup + '/' + p.cap; $('rPop').style.color = p.sup >= p.cap ? '#ff7a7a' : '';
-  $('rRace').textContent = RACES[p.race].short + ' · ' + (G.set.level ? 'Lv ' + G.set.level : G.set.diff);
+  $('rRace').textContent = RACES[p.race].short + ' · ' + (G.set.tut ? 'Training' : G.set.level ? 'Lv ' + G.set.level : G.set.diff);
   $('bSpeed').textContent = SPEED_LABEL[G.set.speed];
 }
 
@@ -3401,12 +3428,14 @@ const OBJ = [
 let OBJ_OPEN = false;
 function countOwn(fn) { let n = 0; for (const e of G.ents) if (!e.dead && e.owner === 0 && e.k !== 'r' && fn(e)) n++; return n; }
 function checkObjectives() {
+  if (G.set.tut) { renderObj(); return; }
   while (G.obj < OBJ.length - 1 && OBJ[G.obj].f()) {
     G.players[0].min += 100; toast('Objective complete: ' + OBJ[G.obj].n + ' (+100 minerals)', 'good'); sfx('build'); G.obj++;
   }
   renderObj();
 }
 function renderObj() {
+  $('obj').classList.toggle('hidden', !!G.set.tut);
   const o = OBJ[G.obj];
   let h = '<span class="lv">LEVEL ' + (G.obj + 1) + '</span> · ' + o.n + '<br><span style="opacity:.8">' + o.d() + '</span>';
   if (OBJ_OPEN) h += '<ol>' + OBJ.map((q, i) => '<li class="' + (i < G.obj ? 'done' : i === G.obj ? 'cur' : '') + '">' + q.n + '</li>').join('') + '</ol>';
@@ -3424,6 +3453,10 @@ function gameOver(win) {
   $('oSub').textContent = win ? 'The planet bows to the ' + RACES[G.players[0].race].name + '.' : 'Your command center has fallen.';
   const s = G.stats;
   $('oStats').innerHTML = [['Time', fmtTime(G.time)], ['Minerals harvested', s.mined], ['Units trained', s.trained], ['Structures built', s.built], ['Enemies destroyed', s.kills], ['Enemy structures razed', s.razed], ['Units lost', s.lost]].map(r => '<span>' + r[0] + '</span><b>' + r[1] + '</b>').join('');
+  if (G.set.tut) {
+    $('tut').classList.add('hidden'); $('toasts').style.top = '';
+    if (win) { const tr = tutTrained(); if (!tr.includes(G.set.tut)) { tr.push(G.set.tut); localStorage.setItem('sw_trained', JSON.stringify(tr)); } $('oTitle').textContent = 'TRAINING COMPLETE'; $('oSub').textContent = 'You have mastered the ' + RACES[G.set.tut].name + '. ' + tr.length + ' of ' + PLAY_RACES.length + ' clans trained.'; }
+  }
   const lv = G.set.level, next = win && lv && lv < LEVELS.length;
   if (next && lv + 1 > unlockedLevel()) { localStorage.setItem('sw_level', lv + 1); $('oSub').textContent += ' Level ' + (lv + 1) + ' (' + LEVELS[lv].name + ') unlocked!'; }
   if (win && lv === LEVELS.length) $('oSub').textContent += ' You have conquered every level!';
@@ -3857,7 +3890,7 @@ function newGame(set) {
   G.ruins = map.ruins; G.clusters = map.clusters; G.volc = mkVolcanoes(map);
   rebuildBlock(); astarInit(); gridInit(); fogInit(); minimapBase(); CHUNKS.clear();
   for (let i = 0; i < n; i++) {
-    const race = i === 0 ? set.race : PLAY_RACES[Math.random() * PLAY_RACES.length | 0];
+    const race = i === 0 ? set.race : set.foe || PLAY_RACES[Math.random() * PLAY_RACES.length | 0];
     G.players.push({id: i, race, name: CLAN[i], min: 500, en: 200, sup: 0, cap: 0, inc: 0, alive: true, abT: 0, ai: null, up: {w: 0, a: 0}});
   }
   for (let i = 1; i < n; i++) G.players[i].ai = newAI(i);
@@ -3877,7 +3910,7 @@ function newGame(set) {
     if (i === 0) { cam.x = hq.x; cam.y = hq.y; cam.z = 1; }
   });
   creepInit(); startPlaying();
-  toast(set.planet === 'desert' ? 'Commander, we have landed on a desert world. Stay off the open dunes: sand dragons hunt there!' : set.planet === 'cyber' ? 'Commander, we have landed on a cyber world. Ride the neon data highways and dodge the firewall sweeps!' : set.planet === 'ice' ? 'Commander, we have landed on an ice world. Lake ice is fast, deep snow is slow, and watch the skies for blizzards!' : set.planet === 'volcanic' ? 'Commander, we have landed on a volcanic world. Avoid glowing ground and watch for eruptions!' : 'Commander, we have landed. Build your base and prepare for war!', 'good');
+  if (!set.tut) toast(set.planet === 'desert' ? 'Commander, we have landed on a desert world. Stay off the open dunes: sand dragons hunt there!' : set.planet === 'cyber' ? 'Commander, we have landed on a cyber world. Ride the neon data highways and dodge the firewall sweeps!' : set.planet === 'ice' ? 'Commander, we have landed on an ice world. Lake ice is fast, deep snow is slow, and watch the skies for blizzards!' : set.planet === 'volcanic' ? 'Commander, we have landed on a volcanic world. Avoid glowing ground and watch for eruptions!' : 'Commander, we have landed. Build your base and prepare for war!', 'good');
 }
 function startPlaying() {
   $('menu').classList.add('hidden'); $('over').classList.add('hidden'); $('pause').classList.add('hidden');
@@ -3887,7 +3920,136 @@ function startPlaying() {
   applyLayout(); applyMM();
   gridBuild(); updateFog();
   uiDirty(); renderPanel(); updateTop(); renderObj();
+  TUT.steps = null; TUT.t = 0; if (G.set.tut) tutRender(true); else { $('tut').classList.add('hidden'); $('toasts').style.top = ''; }
 }
+
+/* ============================== TRAINING CAMPAIGN ============================== */
+// A guided lesson per civilization: small map, random world, a passive rival base and 3x build speed.
+// Each step explains something, glows the buttons to press and waits until the player has done it (or taps Skip).
+const TUT = {steps: null, t: 0, min: false, shown: -1};
+const tutTrained = () => { try { return JSON.parse(localStorage.getItem('sw_trained') || '[]'); } catch (e) { return []; } };
+function tutOwn(fn) { return G.ents.filter(e => !e.dead && e.owner === 0 && e.k !== 'r' && fn(e)); }
+const tutHas = type => tutOwn(e => e.k === 'b' && e.type === type).length > 0;
+const tutBuilt = type => tutOwn(e => e.k === 'b' && e.type === type && e.built)[0];
+const tutArmy = () => tutOwn(e => e.k === 'u' && !US(e).worker && !e.temp);
+const tutSelArmy = () => ownUnitsSel().filter(u => !US(u).worker).length;
+function tutEnemyHQ() { return G.ents.find(e => !e.dead && e.k === 'b' && e.owner === 1 && e.type === 'hq'); }
+function tutSteps(race) {
+  const R = RACES[race], U = R.units, B = R.b, bn = R.bn, E = RACES[G.players[1].race];
+  const u = k => '<b>' + U[k].name + '</b> (' + U[k].desc.replace(/\.$/, '') + ')';
+  const build = (k, extra) => ({id: 'b:' + k, t: 'Build a ' + bn[k], m: 'Tap <b>Build</b> → <b>' + bn[k] + '</b>, slide it into place by tapping the map, then tap <b>Confirm</b>. A ' + U.worker.name + ' walks over and builds it.<br><i>' + B[k].desc + '</i>' + (extra ? ' ' + extra : ''), hl: ['build', 'b:' + k, 'confirmPlace'], main: 1, done: () => tutHas(k)});
+  const raceTip = {
+    human: 'Your <b>' + U.u4.name + '</b> out-ranges enemy towers: park it just outside tower range and shell the base. <b>' + U.u1.name + 's</b> and <b>' + U.u2.name + 's</b> shoot down flyers.',
+    alien: 'Every Zyrak unit and structure <b>regenerates</b> health. Pull hurt creatures back for a few seconds and send them in again. Swarm with cheap <b>' + U.u1.name + 's</b>; <b>' + U.u2.name + 's</b> handle flyers.',
+    robot: 'Iron Legion machines are heavily <b>armored</b>, so Armor upgrades pay off most. <b>' + U.u4.name + 's</b> soak damage in front while <b>' + U.u2.name + 's</b> shoot from behind.',
+    crystal: 'Your power buildings make <b>50% more energy</b>, so you can afford research and shields early. Keep <b>' + U.u2.name + 's</b> behind <b>' + U.u3.name + 's</b>: archers are fragile but hit from very far.',
+    drakon: 'Drakon win by <b>speed and aggression</b>. Hit early with <b>' + U.u1.name + '</b> packs, and use <b>' + U.u4.name + 's</b> to trample walls and groups.',
+    phantom: 'Your <b>' + U.u3.name + '</b> is <b>permanently cloaked</b>: enemies only see it when they are right next to it, or for a moment after it fires. Use it to raid workers. Phantom troops are fast but fragile, so hit and run.',
+    ecliptic: 'Ecliptic units are <b>few, expensive and very strong</b>. One ' + U.u1.name + ' is worth about three basic soldiers, so protect them and do not waste them. Upgrades matter a lot when each unit counts.',
+    corrupt: 'Your <b>infection</b> (purple ground) spreads from your ' + bn.hq + ', ' + bn.turret + 's and ' + bn.depot + 's. Corruption troops <b>heal and move faster</b> on it, so fight near your infection when you can. If the source dies, the infection shrinks and buildings on it stop working.'
+  }[race];
+  const abHow = R.ab.target ? 'Tap <b>' + R.ab.name + '</b>, then tap the enemy base.' : 'It works around your selected troops, so select your army near the enemy and tap <b>' + R.ab.name + '</b> as the fight starts.';
+  return [
+    {id: 'intro', t: 'Welcome, Commander', m: 'You lead ' + (/^The /.test(R.name) ? '' : 'the ') + '<b>' + R.name + '</b>.<br><b>Economy:</b> ' + R.econ + '. <b>Military:</b> ' + R.mil + '. <b>Weakness:</b> ' + R.weak + '.<br>Goal: build up and destroy the enemy <b>' + E.bn.hq + '</b>. In training everything builds 3× faster and the enemy never attacks.'},
+    {id: 'world', t: 'This world', m: PLANETS[G.set.planet].desc + '<br><b>Camera:</b> drag to scroll, pinch or use + / − to zoom, ⌂ jumps home, tap the minimap to jump anywhere.'},
+    {id: 'workers', t: 'Select your workers', m: 'Your <b>' + U.worker.name + 's</b> gather resources and build. Tap <b>Workers</b> to select them' + ' (if something is selected, tap Close or Deselect first).', hl: ['workers'], main: 1, done: () => ownUnitsSel().some(x => US(x).worker)},
+    {id: 'cry', t: 'Harvest energy', m: '<b>Minerals</b> (blue) pay for everything. <b>Energy crystals</b> (purple) pay for advanced units, research and your special ability. With workers selected, tap the marked purple crystals.', mark: () => { const hq = tutBuilt('hq'); return hq && nearestRes(hq.x, hq.y, 'cry', 30 * T); }, done: () => tutOwn(e => e.k === 'u' && e.o.t === 'mine' && e.o.kind === 'cry').length > 0},
+    build('power', race === 'crystal' ? 'Crystallan ' + bn.power + 's make 50% more energy than other clans.' : race === 'corrupt' ? 'Most Corruption structures must be placed on your purple infection.' : 'Each one raises your population cap.'),
+    build('barracks', 'It trains ' + u('u1') + ' and ' + u('u2') + '.'),
+    {id: 'selB', t: 'Select the ' + bn.barracks, m: 'When your <b>' + bn.barracks + '</b> is finished, tap it to open its controls.', mark: () => tutOwn(e => e.k === 'b' && e.type === 'barracks')[0], done: () => { const s = selEnts()[0]; return G.sel.length === 1 && s && s.owner === 0 && s.type === 'barracks' && s.built; }},
+    {id: 'train', t: 'Train infantry', m: 'Queue ' + u('u1') + ' and ' + u('u2') + '. Each building can queue 10. Tap a queued icon to cancel it.', hl: ['q:u1', 'q:u2'], done: () => tutOwn(e => e.k === 'u' && (e.type === 'u1' || e.type === 'u2')).length + tutOwn(e => e.k === 'b').reduce((n, b) => n + b.q.length, 0) >= 3},
+    {id: 'rally', t: 'Set a rally point', m: 'With the ' + bn.barracks + ' selected, tap <b>Rally</b>, then tap the ground in front of your base. New troops walk there and wait. (Rally a ' + bn.hq + ' onto minerals and new workers start mining by themselves.)', hl: ['rally'], done: () => tutOwn(e => e.k === 'b' && e.rally).length > 0},
+    {id: 'auto', t: 'Auto queue', m: 'Tap <b>Auto Queue</b>. The building keeps training units on its own, and the AI advisor pops up if it stalls for minerals, energy or population.', hl: ['auto'], done: () => tutOwn(e => e.k === 'b' && e.auto).length > 0},
+    build('turret', 'Towers guard your base on their own and shoot ' + (R.tw.air ? 'ground and air' : 'ground') + ' targets.'),
+    build('factory', 'It trains ' + u('u3') + ' and ' + u('u4') + '. The ' + U.u4.name + ' also needs a ' + bn.lab + '.'),
+    build('lab', 'It unlocks your elite <b>' + U.u4.name + '</b>, your special ability <b>' + R.ab.name + '</b>, and Weapons and Armor research.'),
+    build('air', 'You can place it once your ' + bn.factory + ' is finished. It trains ' + u('u5') + '.' + (U.u5.air ? ' Flyers cross any terrain, but only units that hit air can shoot them.' : '')),
+    {id: 'research', t: 'Research an upgrade', m: 'Tap your finished <b>' + bn.lab + '</b> and research <b>Weapons 1</b>. Each Weapons level adds <b>+10% damage</b> and each Armor level adds <b>+1 armor</b> to every unit you own, including troops already on the field. There are 3 levels of each.', mark: () => tutOwn(e => e.k === 'b' && e.type === 'lab')[0], hl: ['r:w', 'r:a'], done: () => upLv(0, 'w') + upLv(0, 'a') > 0 || tutOwn(e => e.k === 'b' && e.res).length > 0},
+    {id: 'army', t: 'Build your army', m: 'Tap <b>Train</b> (with nothing selected) to queue units from anywhere. Get <b>6 combat units</b>, including 2 from your ' + bn.factory + ' or ' + bn.air + '. If production pauses with <b>NEED POPULATION</b>, build another ' + bn.power + '.', hl: ['train', 't:u3', 't:u4', 't:u5'], main: 1, done: () => tutArmy().length >= 6 && tutArmy().filter(x => ['u3', 'u4', 'u5'].includes(x.type)).length >= 2},
+    {id: 'select', t: 'Select your army', m: 'Tap <b>Army</b> to select every combat unit and jump to them. Double-tapping near troops selects just that group, and the ⬚ button lets you drag a box.', hl: ['army'], main: 1, done: () => tutSelArmy() >= 3},
+    {id: 'cmds', t: 'Unit commands', m: '<b>Move</b>: walk there, ignoring enemies. <b>Attack</b>: attack-move, fighting anything met on the way. <b>Patrol</b>: guard a route back and forth. <b>Hold</b>: stay put and shoot anything in range. <b>Return</b>: go back to base. The small icons in the panel select only that unit type.'},
+    {id: 'tactics', t: R.short + ' tactics', m: raceTip},
+    {id: 'attack', t: 'Attack!', m: 'The enemy <b>' + E.short + '</b> base is marked. With your army selected, tap <b>Attack</b>, then tap the marker (use <b>Show me</b> to find it, or tap it on the minimap).', mark: tutEnemyHQ, hl: ['amove', 'attackAll', 'army'], done: () => tutArmy().filter(x => x.o.t === 'amove' || x.o.t === 'attack').length >= 3},
+    {id: 'ability', t: 'Use ' + R.ab.name, m: '<b>' + R.ab.name + ':</b> ' + R.ab.desc + '. ' + abHow + ' It costs ' + R.ab.cost + ' energy and then recharges.', hl: ['ability', 'army'], enter: () => { const p = G.players[0]; p.en = Math.max(p.en, R.ab.cost + 50); p.abT = 0; }, done: () => (G.players[0].abT || 0) > 0},
+    {id: 'destroy', t: 'Destroy the enemy', m: 'Destroy the enemy <b>' + E.bn.hq + '</b> to finish your training. Keep reinforcements coming with your rally point and auto queue. Towers hurt, so attack them with a group.', mark: tutEnemyHQ, done: () => false}
+  ];
+}
+function startTutorial(race) {
+  if (G && !G.over) saveGame(true);
+  G = null;
+  const planets = Object.keys(PLANETS);
+  const foes = PLAY_RACES.filter(k => k !== race && k !== 'corrupt');
+  newGame({planet: planets[Math.random() * planets.length | 0], race, foe: foes[Math.random() * foes.length | 0], map: 'large', enemies: 1, level: 0, diff: 'easy', speed: 'normal', tut: race, tutStep: 0});
+  const p = G.players[0], e = G.players[1];
+  p.min = 1500; p.en = 600;
+  // the rival: a small base that never builds, expands or attacks (no AI brain)
+  e.ai = null;
+  const hq = tutEnemyHQ();
+  for (const type of ['power', 'barracks', 'turret']) {
+    let done = false;
+    for (let r = 3; r < 10 && !done; r++) for (let k = 0; k < 24 && !done; k++) {
+      const a = k / 24 * TAU, tx = Math.round(tileOf(hq.x) + Math.cos(a) * r - 1), ty = Math.round(tileOf(hq.y) + Math.sin(a) * r - 1);
+      if (canPlace(1, type, tx, ty, true)) { mkBuilding(1, type, tx, ty, true); done = true; }
+    }
+  }
+  for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; mkUnit(1, k < 4 ? 'u1' : 'u2', hq.x + Math.cos(a) * 4 * T, hq.y + Math.sin(a) * 4 * T); }
+  TUT.steps = null; TUT.shown = -1; TUT.min = false;
+  $('helpOv').classList.add('hidden'); $('tutOv').classList.add('hidden');
+  tutRender(true);
+}
+function tutStep() { if (!G || !G.set.tut) return null; if (!TUT.steps) TUT.steps = tutSteps(G.set.tut); return TUT.steps[G.set.tutStep] || null; }
+function tutAdvance(skipped) {
+  const s = tutStep(); if (!s) return;
+  if (!skipped && s.done) { toast('✓ ' + s.t, 'good'); sfx('build'); }
+  G.set.tutStep++;
+  const n = tutStep(); if (n && n.enter) n.enter();
+  tutRender(true);
+}
+function tutTick(dt) {
+  const s = tutStep(); if (!s) return;
+  TUT.t -= dt; if (TUT.t > 0) return; TUT.t = 0.2;
+  if (s.done && s.done()) { tutAdvance(false); return; }
+  // glow the buttons this step needs
+  const hl = (s.hl || []).slice(); if (s.main && G.sel.length && !G.page) hl.push('desel');
+  for (const b of document.querySelectorAll('#pGrid .btn')) b.classList.toggle('tut', hl.includes(b.dataset.a));
+  tutRender(false);
+}
+function tutRender(force) {
+  const box = $('tut'), s = tutStep();
+  if (!s) { box.classList.add('hidden'); $('toasts').style.top = ''; return; }
+  if (!force && TUT.shown === G.set.tutStep) return;
+  TUT.shown = G.set.tutStep;
+  const n = TUT.steps.length, i = G.set.tutStep, mk = s.mark ? s.mark() : null;
+  box.classList.toggle('min', TUT.min); box.classList.remove('hidden');
+  box.innerHTML = '<div class="tutT" data-t="min"><span>🎓 TRAINING · ' + (i + 1) + '/' + n + '</span><b>' + (TUT.min ? '▼' : '▲') + '</b></div><div class="tutN">' + s.t + '</div>' +
+    (TUT.min ? '' : '<div class="tutM">' + s.m + '</div><div class="tutB">' + (mk ? '<button data-t="show">Show me</button>' : '') +
+    (s.done ? (i < n - 1 ? '<button data-t="skip">Skip step</button>' : '') : '<button class="go" data-t="next">Next</button>') + '<button data-t="exit">Exit</button></div>');
+  $('toasts').style.top = (box.offsetTop + box.offsetHeight + 6) + 'px'; // keep messages visible below the lesson box
+}
+$('tut').addEventListener('click', e => {
+  const b = e.target.closest('[data-t]'); if (!b || !G) return; const k = b.dataset.t, s = tutStep(); sfx('click');
+  if (k === 'min') { TUT.min = !TUT.min; tutRender(true); }
+  else if (k === 'next' || k === 'skip') tutAdvance(k === 'skip');
+  else if (k === 'show') { const m = s && s.mark && s.mark(); if (m) { cam.x = m.x; cam.y = m.y; } }
+  else if (k === 'exit') { G.set.tut = null; TUT.steps = null; $('tut').classList.add('hidden'); $('toasts').style.top = ''; for (const x of document.querySelectorAll('#pGrid .btn.tut')) x.classList.remove('tut'); renderObj(); toast('Training ended. Keep playing, or quit from the ☰ menu.'); }
+});
+function tutMarkPos() { const s = tutStep(); const m = s && s.mark ? s.mark() : null; return m && !m.dead ? m : null; }
+function drawTutMark(c) {
+  const m = tutMarkPos(); if (!m) return;
+  const t = performance.now() / 1000, f = t % 1, r = (m.k === 'b' ? m.sz * T / 2 : 16) + 8;
+  c.strokeStyle = 'rgba(93,255,138,' + (1 - f) + ')'; c.lineWidth = 3; c.beginPath(); c.arc(m.x, m.y, r + f * 22, 0, TAU); c.stroke();
+  c.strokeStyle = '#5dff8a'; c.lineWidth = 2; c.beginPath(); c.arc(m.x, m.y, r, 0, TAU); c.stroke();
+  const y = m.y - r - 14 - Math.abs(Math.sin(t * 4)) * 10;
+  c.fillStyle = '#5dff8a'; c.beginPath(); c.moveTo(m.x, y + 12); c.lineTo(m.x - 9, y); c.lineTo(m.x - 3.5, y); c.lineTo(m.x - 3.5, y - 12); c.lineTo(m.x + 3.5, y - 12); c.lineTo(m.x + 3.5, y); c.lineTo(m.x + 9, y); c.closePath(); c.fill();
+}
+function buildTutPicker() {
+  const tr = tutTrained();
+  $('tutCards').innerHTML = PLAY_RACES.map(k => '<button class="rc" data-tr="' + k + '" style="--rc:' + RACES[k].col.l + '">' + (tr.includes(k) ? '<span class="trn">✓ TRAINED</span>' : '') + '<img src="' + icon(k, 'u', 'u4') + '"><div class="rn">' + RACES[k].short + '</div></button>').join('');
+  $('tutCount').textContent = tr.length + ' of ' + PLAY_RACES.length + ' clans trained';
+}
+$('hTut').addEventListener('click', () => { audioUnlock(); buildTutPicker(); $('helpOv').classList.add('hidden'); $('tutOv').classList.remove('hidden'); });
+$('tutBack').addEventListener('click', () => { $('tutOv').classList.add('hidden'); $('helpOv').classList.remove('hidden'); });
+$('tutCards').addEventListener('click', e => { const b = e.target.closest('[data-tr]'); if (b) { audioUnlock(); startTutorial(b.dataset.tr); sfx('build'); } });
 
 /* ============================== MENUS ============================== */
 const SETUP = Object.assign({planet: 'verdant', race: 'human', map: 'large', enemies: 1, diff: 'normal', speed: 'normal', level: 1}, JSON.parse(localStorage.getItem('sw_setup') || '{}'));
@@ -4003,6 +4165,7 @@ function frame(now) {
       render();
       uiTimer -= dt;
       if (uiTimer <= 0) { uiTimer = 0.2; renderPanel(); updateTop(); renderMinimap(); }
+      if (G.set.tut && !G.over) tutTick(dt);
       else updateDyn();
     }
   }
