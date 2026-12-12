@@ -122,6 +122,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .mbtn.go{border-color:#ffc24a;background:linear-gradient(#8a5a10,#4a2e05);color:#fff3d0}
 .lbl{font-size:12px;color:var(--dim);letter-spacing:2px;text-transform:uppercase;margin:12px 0 5px;font-weight:700}
 .seg{display:flex;gap:5px}
+.seg[data-k="planet"]{display:grid;grid-template-columns:repeat(3,1fr)}
 .seg button{flex:1;min-height:44px;border:1px solid var(--cy2);border-radius:9px;background:#08131f;font-weight:700;font-size:14px}
 .seg[data-k="planet"] button{min-width:0;padding:0 2px;font-size:13px}
 .lvls button{min-width:0;padding:0;font-size:15px}
@@ -224,7 +225,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="races" id="raceCards"></div>
     <div class="rdesc" id="raceDesc"></div>
     <div class="lbl">Planet</div>
-    <div class="seg" data-k="planet"><button data-v="verdant">Verdant</button><button data-v="desert">Desert</button><button data-v="volcanic">Volcanic</button><button data-v="ice">Ice</button><button data-v="cyber">Cyber</button></div>
+    <div class="seg" data-k="planet"><button data-v="verdant">Verdant</button><button data-v="desert">Desert</button><button data-v="volcanic">Volcanic</button><button data-v="ice">Ice</button><button data-v="cyber">Cyber</button><button data-v="forest">Forest</button></div>
     <div class="rdesc" id="planetDesc" style="min-height:0"></div>
     <div class="lbl">Map size</div>
     <div class="seg" data-k="map"><button data-v="large">Large</button><button data-v="huge">Huge</button><button data-v="massive">Massive</button></div>
@@ -280,6 +281,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <p><b>Economy:</b> workers carry minerals and energy crystals back to your main base or a depot. Power buildings raise your population cap and generate energy. Resource fields run out, so expand.</p>
     <p><b>Build:</b> tap <b>Build</b>, choose a structure, tap the map to position it, then <b>Confirm</b>. A worker walks over and builds it. Buildings must be inside your territory (near your buildings); depots and new bases can go anywhere you've explored.</p>
     <p><b>Desert World:</b> build on rock plateaus; open dunes can't hold structures. <b>Sand dragons</b> burrow under the dunes and hunt ground units on the sand. Watch for the red warning ring and run! Flyers and units on rock are safe. A surfaced dragon can be killed for a big mineral bounty.</p>
+    <p><b>Forest World:</b> giant trees block movement, so follow the dirt trails. Fern thickets slow ground units and cannot hold buildings. Each overgrown temple has an <b>Ancient Shrine</b> at its heart: keep combat troops beside it, with no enemies nearby, for 8 seconds to claim it. A shrine gives its owner +2 energy per second and heals their troops close by. Rival clans will try to take them too.</p>
     <p><b>Lab &amp; upgrades:</b> every civilization's lab building unlocks its elite unit and special ability, and researches <b>Weapons</b> (+10% damage) and <b>Armor</b> (+1) upgrades, three levels each.</p>
     <p><b>Eight civilizations:</b> Humans, Aliens, Robots, Crystallans (energy shields), Drakon (berserker beasts), Phantom (phase shift and cloaked Rift Stalkers, revealed only up close), Ecliptic (few, very strong elite units and orbital strikes) and the Corruption.</p>
     <p><b>The Corruption:</b> its Core, Infection Spires and Extractors spread purple infection. Its other structures must be placed on infection and stop working if the infection under them dies. Corruption troops heal and move faster on it, and no one else can build there. Destroy the structures to make it recede.</p>
@@ -319,6 +321,7 @@ const PLANETS = {
   desert: {name: 'Desert World', desc: 'Rock plateaus in a sea of dunes. <b>Sand dragons</b> hunt any ground unit on open sand. Stay on rock, fly, or cross fast.'},
   cyber: {name: 'Cyber World', desc: 'A living circuit-board planet of server towers and bottomless data voids crossed by light bridges. Neon <b>data highways</b> rush ground units along. <b>Firewall sweeps</b> scan across marked zones: clear the red area before the laser wall passes.'},
   ice: {name: 'Ice World', desc: 'Snowfields, frozen lakes and pine forests. Ground units race across slick lake ice but wade slowly through deep snow. <b>Blizzards</b> sweep the map: inside one, units slow down, can barely see, and freeze unless they shelter near their own buildings.'},
+  forest: {name: 'Forest World', desc: 'An ancient overgrown forest. Giant trees wall off the land, <b>fern thickets</b> slow ground units, and mossy statues guard crumbling temples. Each temple holds an <b>Ancient Shrine</b>: hold it with troops for 8 seconds to claim it for +2 energy per second and healing for your nearby troops.'},
   volcanic: {name: 'Volcanic World', desc: 'Basalt plains cut by <b>lava rivers</b>. Cross on cooled crust bridges. Glowing hot ground burns ground units, and <b>volcanoes erupt</b>: get out of the red circles!'}
 };
 const CLAN = ['Your Empire', 'Crimson Clan', 'Golden Horde', 'Violet Syndicate', 'Ember Dominion', 'Verdant Pact'];
@@ -570,11 +573,11 @@ function costStr(c) { return c[0] + (c[1] ? ' · ' + c[1] + '⚡' : ''); }
 const PASS = [1, 1, 0, 0, 0, 1, 1, 1];
 // Ice: 0 packed snow, 1 tundra gravel, 2 ice cliffs, 3 open water, 4 frozen pines, 5 deep snow (slow), 6 ice ford, 7 lake ice (fast, not buildable)
 // Cyber: 0 circuit floor, 1 data plates, 2 server towers, 3 data void, 4 crystal cores, 5 glitch floor, 6 light bridge, 7 data highway (fast, not buildable)
-let MW = 0, MH = 0, TERR = null, BLOCK = null, BOWN = null, VIS = null, EXP = null, VOLC = false, ICE = false, CYB = false;
+let MW = 0, MH = 0, TERR = null, BLOCK = null, BOWN = null, VIS = null, EXP = null, VOLC = false, ICE = false, CYB = false, FOREST = false;
 
 function genMap(seed, size, nPlayers, planet) {
   const desert = planet === 'desert', volcanic = planet === 'volcanic';
-  VOLC = volcanic; ICE = planet === 'ice'; CYB = planet === 'cyber';
+  VOLC = volcanic; ICE = planet === 'ice'; CYB = planet === 'cyber'; FOREST = planet === 'forest';
   MW = MH = size;
   TERR = new Uint8Array(size * size);
   const R = mulberry(seed), s = seed % 997;
@@ -595,6 +598,10 @@ function genMap(seed, size, nPlayers, planet) {
       else if (!street && eb > 0.6 && hash2(bx, by, s) < 0.75) t = 2;
       else if (m > 0.7 && hash2(x >> 1, y >> 1, s + 3) < 0.55) t = 4;
       else if (m < 0.36) t = 1; else if (m > 0.62) t = 5;
+    } else if (FOREST) {
+      const e = fbm(x / 14, y / 14, s), m = fbm(x / 8 + 60, y / 8 + 60, s + 71);
+      if (e < 0.3) t = 3; else if (m > 0.57) t = 4; else if (m > 0.52) t = 7;
+      else if (e > 0.69) t = 2; else if (m < 0.34) t = 5;
     } else if (ICE) {
       const e = fbm(x / 15, y / 15, s), m = fbm(x / 9 + 40, y / 9 + 40, s + 23);
       if (e > 0.665) t = 2; else if (e < 0.3) t = 3; else if (e < 0.37) t = 7;
@@ -670,6 +677,7 @@ function genMap(seed, size, nPlayers, planet) {
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const t = getT(x + dx, y + dy);
         if (t === 3) setT(x + dx, y + dy, 6); else if (t === 2) setT(x + dx, y + dy, 1); else if (t === 4 || t === 7) setT(x + dx, y + dy, 0);
+        if (FOREST && !dx && !dy && getT(x, y) !== 6) setT(x, y, 1); // forest: a dirt trail down the middle
       }
     }
   };
@@ -730,6 +738,39 @@ function genMap(seed, size, nPlayers, planet) {
     clear(x, y, 2, false);
     ruins.push({tx: x, ty: y, looted: 0, v: R() * 1000 | 0});
   }
+  // forest: overgrown temples (stone walls with four gates, flagstone floor, statues, an Ancient Shrine) and lone statues
+  const temples = [], statues = [];
+  if (FOREST) {
+    const want = Math.max(2, Math.round(size / 32)), hw = 5;
+    for (let tries = 0; tries < 3000 && temples.length < want; tries++) {
+      const x = 12 + R() * (size - 24) | 0, y = 12 + R() * (size - 24) | 0;
+      if (starts.some(st => dist(st.tx, st.ty, x, y) < 22) || temples.some(q => dist(q.tx, q.ty, x, y) < 20) || clusters.some(q => dist(q.tx, q.ty, x, y) < 12)) continue;
+      if (res.some(r => Math.abs(r.tx - x) <= hw + 2 && Math.abs(r.ty - y) <= hw + 2) || ruins.some(r => dist(r.tx, r.ty, x, y) < 9)) continue;
+      // trail from the gate that faces the map centre
+      const ang = Math.atan2(c - y, c - x), gx = Math.abs(Math.cos(ang)) > Math.abs(Math.sin(ang)) ? Math.sign(Math.cos(ang)) : 0, gy = gx ? 0 : Math.sign(Math.sin(ang));
+      carve(x + gx * (hw + 2), y + gy * (hw + 2), c, c);
+      for (let yy = -hw - 1; yy <= hw + 1; yy++) for (let xx = -hw - 1; xx <= hw + 1; xx++) {
+        const m = Math.max(Math.abs(xx), Math.abs(yy)), gate = Math.abs(xx) <= 1 || Math.abs(yy) <= 1;
+        if (m === hw + 1) { if (!PASS[getT(x + xx, y + yy)] || getT(x + xx, y + yy) === 7) setT(x + xx, y + yy, 0); continue; } // clear a ring around the walls
+        setT(x + xx, y + yy, m === hw && !gate && hash2(x + xx, y + yy, s + 4) > 0.22 ? 2 : 1);
+      }
+      for (const [dx, dy] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) { setT(x + dx, y + dy, 2); statues.push({tx: x + dx, ty: y + dy, k: ['guardian', 'obelisk', 'column'][R() * 3 | 0]}); }
+      setT(x, y, 2);
+      temples.push({tx: x, ty: y, hw});
+    }
+    // lone statues among the trees and meadows
+    const nLone = Math.round(size / 7);
+    for (let tries = 0; tries < 3000 && statues.length < temples.length * 4 + nLone; tries++) {
+      const x = 4 + R() * (size - 8) | 0, y = 4 + R() * (size - 8) | 0, t = getT(x, y);
+      if (t !== 0 && t !== 5) continue;
+      if (starts.some(st => dist(st.tx, st.ty, x, y) < 14) || temples.some(q => Math.abs(q.tx - x) <= q.hw + 3 && Math.abs(q.ty - y) <= q.hw + 3)) continue;
+      if (res.some(r => dist(r.tx, r.ty, x, y) < 4) || ruins.some(r => dist(r.tx, r.ty, x, y) < 4) || statues.some(q => dist(q.tx, q.ty, x, y) < 6) || clusters.some(q => dist(q.tx, q.ty, x, y) < 7)) continue;
+      // never pinch a trail shut: only on tiles with open ground on every side
+      let open = true; for (let dy = -1; dy <= 1 && open; dy++) for (let dx = -1; dx <= 1; dx++) if (!PASS[getT(x + dx, y + dy)] || getT(x + dx, y + dy) === 1) { open = false; break; }
+      if (!open) continue;
+      setT(x, y, 2); statues.push({tx: x, ty: y, k: ['head', 'guardian', 'obelisk', 'column', 'head'][R() * 5 | 0]});
+    }
+  }
   // sand dragon lairs: open dunes far from every start
   const dragons = [];
   if (desert) {
@@ -740,7 +781,7 @@ function genMap(seed, size, nPlayers, planet) {
       dragons.push({tx: x, ty: y});
     }
   }
-  return {starts, res, clusters, ruins, dragons, volcanoes};
+  return {starts, res, clusters, ruins, dragons, volcanoes, temples, statues};
 }
 
 /* ============================== STATE / ENTITIES ============================== */
@@ -822,7 +863,7 @@ function astar(sx, sy, goal, hx, hy, maxIt, thruCost) {
       if (!pf(nx, ny)) continue;
       if (d >= 4 && (!pf(cx + D[0], cy) || !pf(cx, cy + D[1]))) continue;
       const ni = ny * W + nx; if (AS.closed[ni] === gen) continue;
-      const ng = AS.g[cur] + D[2] * (BLOCK[ni] === 2 ? thruCost : 1) * ((TERR[ni] === 7 ? (VOLC ? 3 : ICE || CYB ? 1 : 1.6) : TERR[ni] === 5 && ICE ? 1.5 : 1)); // prefer rock over dragon dunes / hot ground
+      const ng = AS.g[cur] + D[2] * (BLOCK[ni] === 2 ? thruCost : 1) * ((TERR[ni] === 7 ? (VOLC ? 3 : ICE || CYB ? 1 : FOREST ? 1.5 : 1.6) : TERR[ni] === 5 && ICE ? 1.5 : 1)); // prefer rock over dragon dunes / hot ground
       if (AS.open[ni] !== gen || ng < AS.g[ni]) { AS.open[ni] = gen; AS.g[ni] = ng; AS.from[ni] = cur; hpush(ni, ng + h(nx, ny) * 1.05); }
     }
   }
@@ -1157,7 +1198,7 @@ function update(dt) {
     G.slowT = 1;
     G.resLoad = {};
     for (const e of G.ents) if (e.k === 'u' && !e.dead && e.o.t === 'mine' && e.o.rid) G.resLoad[e.o.rid] = (G.resLoad[e.o.rid] || 0) + 1;
-    checkObjectives(); checkEnd(); dragonRespawn(); autoQueueTick(1); staffSites(0); updateCreep(1);
+    checkObjectives(); checkEnd(); dragonRespawn(); autoQueueTick(1); staffSites(0); updateCreep(1); if (FOREST) updateShrines();
   }
   for (const p of G.players) if (p.ai && p.alive) { p.ai.t -= dt; if (p.ai.t <= 0) { p.ai.t = aiD().tick; aiTick(p); } }
   if (G.dirty) { G.ents = G.ents.filter(e => !e.dead); G.dirty = false; }
@@ -1193,6 +1234,7 @@ function unitSpeed(u, st) {
     if (u.storm) m *= u.fly ? 0.75 : 0.6;
   }
   if (CYB && !u.fly && TERR[tileOf(u.y) * MW + tileOf(u.x)] === 7) m *= 1.4;
+  if (FOREST && !u.fly && TERR[tileOf(u.y) * MW + tileOf(u.x)] === 7) m *= 0.7; // fern thickets
   return st.speed * m;
 }
 function engage(u, tgt, st, dt) {
@@ -1788,10 +1830,18 @@ function aiTick(p) {
       orderUnits(fast, 'amove', prey[0].x, prey[0].y); a.raid = {ids: fast.map(u => u.id), back: G.time + 25};
     }
   }
+  if (FOREST && G.shrines.length && G.time > (a.shrT || 120)) {
+    a.shrT = G.time + rnd(50, 80);
+    const squad = army.filter(u => u.o.t === 'idle').slice(0, 4), free = G.shrines.filter(sh => sh.owner !== p.id && (!peace || sh.owner < 0)); // before war starts, only unclaimed shrines
+    if (squad.length >= 3 && free.length) {
+      free.sort((x, y) => dist(x.tx, x.ty, tileOf(hq.x), tileOf(hq.y)) - dist(y.tx, y.ty, tileOf(hq.x), tileOf(hq.y)));
+      const sh = free[0]; if (dist(sh.tx, sh.ty, tileOf(hq.x), tileOf(hq.y)) < MW * 0.6) orderUnits(squad, peace ? 'move' : 'amove', (sh.tx + .5) * T + rnd(-40, 40), (sh.ty + 2.5) * T);
+    }
+  }
   if (a.raid && G.time > a.raid.back) { const rs = a.raid.ids.map(get).filter(Boolean); if (rs.length) orderUnits(rs, 'move', hq.x, hq.y); a.raid = null; }
   // regroup idle army near base front
   if (Math.random() < 0.1) {
-    const loose = army.filter(u => u.o.t === 'idle' && dist(u.x, u.y, hq.x, hq.y) > 40 * T);
+    const loose = army.filter(u => u.o.t === 'idle' && dist(u.x, u.y, hq.x, hq.y) > 40 * T && !(FOREST && G.shrines.some(sh => dist(u.x, u.y, (sh.tx + .5) * T, (sh.ty + .5) * T) < 6 * T))); // shrine guards stay put
     if (loose.length > 0 && loose.length < 4) orderUnits(loose, 'move', hq.x + (MW * T / 2 - hq.x) * 0.15, hq.y + (MH * T / 2 - hq.y) * 0.15);
   }
   // special ability
@@ -1965,7 +2015,7 @@ function updateFog() {
   for (const r of G.ruins) if (!r.looted && VIS[r.ty * MW + r.tx]) {
     r.looted = 1; const p = G.players[0], en = r.v % 2 === 0;
     if (en) p.en += 100; else p.min += 150;
-    toast('Salvaged an abandoned outpost: +' + (en ? '100 energy' : '150 minerals'), 'good'); sfx('build');
+    toast((FOREST ? 'Recovered relics from ancient ruins: +' : 'Salvaged an abandoned outpost: +') + (en ? '100 energy' : '150 minerals'), 'good'); sfx('build');
     floatText((r.tx + .5) * T, (r.ty + .5) * T, en ? '+100⚡' : '+150', en ? '#b4ff6a' : '#9ef0ff');
   }
 }
@@ -2828,6 +2878,7 @@ function chunk(cx, cy) {
   if (G.set.planet === 'cyber') { cyberChunk(c, x0, y0, x1, y1, tt, cx, cy); drawRuins(c, x0, y0, x1, y1); CHUNKS.set(key, cv); if (CHUNKS.size > 90) CHUNKS.delete(CHUNKS.keys().next().value); return cv; }
   if (G.set.planet === 'ice') { iceChunk(c, x0, y0, x1, y1, tt, cx, cy); drawRuins(c, x0, y0, x1, y1); CHUNKS.set(key, cv); if (CHUNKS.size > 90) CHUNKS.delete(CHUNKS.keys().next().value); return cv; }
   if (G.set.planet === 'volcanic') { volcanicChunk(c, x0, y0, x1, y1, tt, cx, cy); drawRuins(c, x0, y0, x1, y1); CHUNKS.set(key, cv); if (CHUNKS.size > 90) CHUNKS.delete(CHUNKS.keys().next().value); return cv; }
+  if (G.set.planet === 'forest') { forestChunk(c, x0, y0, x1, y1, tt, cx, cy); drawRuins(c, x0, y0, x1, y1); CHUNKS.set(key, cv); if (CHUNKS.size > 90) CHUNKS.delete(CHUNKS.keys().next().value); return cv; }
   if (G.set.planet === 'desert') { desertChunk(c, x0, y0, x1, y1, tt, cx, cy); drawRuins(c, x0, y0, x1, y1); CHUNKS.set(key, cv); if (CHUNKS.size > 90) CHUNKS.delete(CHUNKS.keys().next().value); return cv; }
   c.fillStyle = TCOL[0]; c.fillRect(cx * CHP, cy * CHP, CHP, CHP);
   // grass detail
@@ -3079,10 +3130,182 @@ function volcanicChunk(c, x0, y0, x1, y1, tt, cx, cy) {
     }
   }
 }
+// ---- Forest World ----
+// Terrain: 0 forest floor, 1 dirt trail / temple flagstones, 2 mossy boulders / temple walls / statues, 3 pond, 4 giant trees,
+// 5 clover meadow, 6 stepping stones, 7 fern thicket (slow, not buildable)
+let STATUE_AT = new Map(); // tile index -> statue
+function forestIndex() { STATUE_AT = new Map(); for (const s of G.statues || []) STATUE_AT.set(s.ty * MW + s.tx, s); }
+const inTemple = (x, y) => (G.temples || []).some(t => Math.abs(x - t.tx) <= t.hw && Math.abs(y - t.ty) <= t.hw);
+function forestChunk(c, x0, y0, x1, y1, tt, cx, cy) {
+  c.fillStyle = '#26442b'; c.fillRect(cx * CHP, cy * CHP, CHP, CHP);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const h = hash2(x, y, 3);
+    c.fillStyle = h < 0.5 ? 'rgba(90,130,70,.2)' : 'rgba(12,26,14,.25)';
+    c.beginPath(); c.arc((x + hash2(x, y, 4)) * T, (y + hash2(x, y, 5)) * T, 5 + h * 9, 0, TAU); c.fill();
+    if (tt(x, y) === 0 && hash2(x, y, 6) < 0.35) { const lx = (x + hash2(x, y, 7)) * T, ly = (y + hash2(x, y, 8)) * T; ell(c, lx, ly, 3, 1.6, hash2(x, y, 9) < 0.5 ? '#7a6a2e' : '#5e7a32', hash2(x, y, 10) * 3); }
+  }
+  // clover meadows with flowers
+  blobs(c, x0, y0, x1, y1, tt, 5, '#365f35', 23); blobs(c, x0, y0, x1, y1, tt, 5, '#3f6c3a', 19);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (tt(x, y) === 5) for (let k = 0; k < 3; k++) { const lx = (x + hash2(x, y, 120 + k)) * T, ly = (y + hash2(x, y, 130 + k)) * T; for (let q = 0; q < 3; q++) circ(c, lx + Math.cos(q * 2.1) * 2.6, ly + Math.sin(q * 2.1) * 2.6, 2.4, 'rgba(110,170,90,.45)'); }
+  // dirt trails (outside temples)
+  c.fillStyle = '#5e4b31'; c.beginPath();
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (tt(x, y) === 1 && !inTemple(x, y)) { const px = (x + .5) * T + (hash2(x, y, 11) - .5) * 5, py = (y + .5) * T + (hash2(x, y, 12) - .5) * 5; c.moveTo(px + 19, py); c.arc(px, py, 19, 0, TAU); }
+  c.fill(); c.fillStyle = '#6e5a3b'; c.beginPath();
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (tt(x, y) === 1 && !inTemple(x, y)) { const px = (x + .5) * T, py = (y + .5) * T; c.moveTo(px + 17, py); c.arc(px, py, 17, 0, TAU); }
+  c.fill();
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const t = tt(x, y), px = (x + .5) * T, py = (y + .5) * T, h = hash2(x, y, 33);
+    if (t === 5 && h < 0.3) { const g = hash2(x, y, 34); circ(c, px + (g - .5) * 22, py + (h - .15) * 40, 1.8, g < .33 ? '#f4e27a' : g < .66 ? '#ff9ec7' : '#f6f6f0'); }
+    if (t === 1 && !inTemple(x, y) && h < 0.3) circ(c, px + (h - .15) * 40, py + (hash2(x, y, 35) - .5) * 16, 1.6, '#8a7a5c');
+    // temple flagstones
+    if ((t === 1 || t === 2 && STATUE_AT.has(y * MW + x)) && inTemple(x, y)) {
+      const v = Math.round((hash2(x, y, 37) - .5) * 22), sh = (r, g, b) => 'rgb(' + (r + v) + ',' + (g + v) + ',' + (b + v) + ')';
+      c.fillStyle = '#4b5045'; c.fillRect(x * T, y * T, T, T);
+      rrf(c, x * T + 1.5, y * T + 1.5, T - 3, T - 3, 2, sh(106, 110, 98)); rrf(c, x * T + 3, y * T + 3, T - 7, T - 8, 2, sh(118, 122, 108));
+      if (h < 0.4) circ(c, x * T + 6 + h * 40, y * T + 8 + hash2(x, y, 36) * 16, 3 + h * 6, 'rgba(70,120,55,.75)');
+      if (h > 0.8) line(c, x * T + 6, y * T + 10, x * T + 20, y * T + 22, 'rgba(50,52,45,.6)', 1);
+    }
+  }
+  // ponds with lily pads, stepping stones
+  blobs(c, x0, y0, x1, y1, tt, 6, '#2c6258', 22); blobs(c, x0, y0, x1, y1, tt, 3, '#2a5a4c', 24); blobs(c, x0, y0, x1, y1, tt, 3, '#1c4a44', 20); blobs(c, x0, y0, x1, y1, tt, 3, '#17423d', 17);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const t = tt(x, y), px = (x + .5) * T, py = (y + .5) * T, h = hash2(x, y, 21);
+    if (t === 3 && h < 0.22) { const lx = px + (hash2(x, y, 22) - .5) * 16, ly = py + (hash2(x, y, 23) - .5) * 16; c.beginPath(); c.moveTo(lx, ly); c.arc(lx, ly, 5, h * 20 + 0.5, h * 20 + 5.8); c.closePath(); c.fillStyle = '#3f8f4a'; c.fill(); if (h < 0.06) circ(c, lx + 1, ly - 1, 1.8, '#ffd6ec'); }
+    if (t === 3 && h > 0.85) { c.strokeStyle = 'rgba(170,230,210,.25)'; c.lineWidth = 1.2; c.beginPath(); c.arc(px, py, 6 + h * 4, 3.6, 5.6); c.stroke(); }
+    if (t === 6) for (let k = 0; k < 2; k++) { const sx = px + (hash2(x, y, 24 + k) - .5) * 20, sy = py + (hash2(x, y, 26 + k) - .5) * 20; ell(c, sx + 1, sy + 2, 6, 4.5, 'rgba(0,0,0,.3)'); ell(c, sx, sy, 6, 4.5, '#8c9084'); ell(c, sx - 1, sy - 1, 4, 2.6, '#a3a79a'); }
+  }
+  // fern thickets
+  blobs(c, x0, y0, x1, y1, tt, 7, '#244d25', 21);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (tt(x, y) !== 7) continue;
+    for (let k = 0; k < 3; k++) {
+      const fx = (x + .15 + hash2(x, y, 80 + k) * .7) * T, fy = (y + .15 + hash2(x, y, 90 + k) * .7) * T, a0 = hash2(x, y, 100 + k) * TAU;
+      for (let f = 0; f < 5; f++) { const a = a0 + f * TAU / 5, l = 8 + hash2(x, y, 110 + f) * 4; c.strokeStyle = f % 2 ? '#4f9a3f' : '#3c7f34'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(fx, fy); c.quadraticCurveTo(fx + Math.cos(a + .4) * l * .6, fy + Math.sin(a + .4) * l * .6, fx + Math.cos(a) * l, fy + Math.sin(a) * l); c.stroke(); }
+    }
+  }
+  // boulders (wild) and temple walls
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (tt(x, y) !== 2 || STATUE_AT.has(y * MW + x)) continue;
+    const px = (x + .5) * T, py = (y + .5) * T, h = hash2(x, y, 31);
+    if (inTemple(x, y)) {
+      // raised wall block: dark side face below, lighter top face lifted up
+      rrf(c, x * T + 3, y * T + 6, T, T, 2, 'rgba(0,0,0,.45)');
+      rrf(c, x * T, y * T, T, T, 2, '#3c4038');
+      rrf(c, x * T, y * T - 6, T, T, 2, '#5a5f53'); rrf(c, x * T + 1, y * T - 5, T - 2, T * 0.42, 2, '#8a8f80'); rrf(c, x * T + 1, y * T - 5 + T * 0.5, T - 2, T * 0.42, 2, '#7d8274');
+      line(c, x * T + (h < .5 ? 10 : 20), y * T - 5, x * T + (h < .5 ? 10 : 20), y * T - 5 + T * 0.42, '#4f544a', 1.2); line(c, x * T + 16, y * T - 5 + T * 0.5, x * T + 16, y * T + T - 7, '#4f544a', 1.2);
+      if (h < 0.55) { c.strokeStyle = '#3f7a35'; c.lineWidth = 2; c.beginPath(); c.moveTo(x * T + h * 30, y * T); c.quadraticCurveTo(x * T + 6 + h * 20, y * T + 14, x * T + h * 24, y * T + T); c.stroke(); circ(c, x * T + 4 + h * 20, y * T + 9, 2.4, '#4f9a3f'); }
+    } else {
+      ell(c, px + 4, py + 6, 15, 11, 'rgba(0,0,0,.35)'); ell(c, px, py, 15, 12, '#55604f'); ell(c, px - 2, py - 3, 11, 8, '#6d7a64'); ell(c, px - 3, py - 6, 8, 4, 'rgba(91,138,69,.9)');
+    }
+  }
+  // statues
+  for (const s of G.statues || []) if (s.tx >= x0 - 1 && s.tx <= x1 + 1 && s.ty >= y0 - 1 && s.ty <= y1 + 1) drawStatue(c, s);
+  // giant ancient trees
+  blobs(c, x0, y0, x1, y1, tt, 4, '#132a18', 21);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (tt(x, y) !== 4) continue;
+    const n = hash2(x, y, 39) < 0.5 ? 1 : 2;
+    for (let k = 0; k < n; k++) {
+      const px = (x + .25 + hash2(x, y, 40 + k) * .5) * T, py = (y + .25 + hash2(x, y, 50 + k) * .5) * T, r = (n === 1 ? 15 : 11) + hash2(x, y, 60 + k) * 6, g = hash2(x, y, 70 + k);
+      circ(c, px + 5, py + 7, r, 'rgba(0,0,0,.38)');
+      circ(c, px, py, r, g < 0.15 ? '#4a5a22' : '#1f4a26'); circ(c, px - r * .25, py - r * .25, r * .72, g < 0.15 ? '#6a7a2e' : '#2b6131'); circ(c, px - r * .38, py - r * .4, r * .38, g < 0.15 ? '#8a9a3a' : '#3c7a3a');
+      for (let q = 0; q < 3; q++) { const a = g * 9 + q * 2.1; circ(c, px + Math.cos(a) * r * .6, py + Math.sin(a) * r * .6, r * .28, 'rgba(60,120,55,.55)'); }
+    }
+  }
+}
+function drawStatue(c, s) {
+  const px = (s.tx + .5) * T, py = (s.ty + .5) * T, h = hash2(s.tx, s.ty, 7), moss = 'rgba(78,138,60,.85)';
+  ell(c, px + 5, py + 8, 16, 10, 'rgba(0,0,0,.35)');
+  if (s.k === 'guardian') {
+    rrf(c, px - 14, py - 8, 28, 22, 3, '#575c51'); rrf(c, px - 13, py - 10, 26, 19, 3, '#7b8073');
+    ell(c, px, py - 1, 9, 10, '#8d9384'); ell(c, px - 1, py - 3, 6.5, 7.5, '#a4aa9a');
+    circ(c, px, py - 13, 5.5, '#959b8c'); circ(c, px - 1.5, py - 14.5, 3.2, '#b3b9a8');
+    line(c, px + 9, py + 8, px + 11, py - 22, '#6d7266', 3); poly(c, [px + 11, py - 27, px + 8, py - 20, px + 14, py - 20], '#8d9384');
+    line(c, px - 4, py - 2, px + 2, py + 6, 'rgba(60,62,55,.6)', 1);
+    circ(c, px - 8, py + 5, 3.4, moss); circ(c, px + 3, py - 16, 2.2, moss); circ(c, px - 11, py - 7, 2, moss);
+  } else if (s.k === 'obelisk') {
+    rrf(c, px - 10, py - 4, 20, 16, 2, '#5c6156');
+    poly(c, [px - 7, py + 6, px - 4, py - 26, px, py - 31, px + 4, py - 26, px + 7, py + 6], '#848a7b');
+    poly(c, [px, py - 31, px + 4, py - 26, px + 7, py + 6, px + 1, py + 6], '#6b7064');
+    for (let k = 0; k < 3; k++) circ(c, px - 1, py - 18 + k * 8, 1.4, 'rgba(150,230,200,.55)');
+    circ(c, px - 5, py + 2, 3, moss);
+  } else if (s.k === 'column') {
+    circ(c, px, py, 11, '#62675b'); circ(c, px, py - 2, 9.5, '#878c7e');
+    poly(c, [px - 8, py - 4, px - 6, py - 10, px - 2, py - 7, px + 2, py - 12, px + 6, py - 6, px + 8, py - 4], '#9a9f90');
+    c.save(); c.translate(px + 13, py + 6); c.rotate(h * 2 - 1); rrf(c, -10, -5, 20, 10, 4, '#7c8173'); rrf(c, -10, -5, 20, 4, 3, '#959a8b'); c.restore();
+    circ(c, px + 5, py + 4, 3, moss);
+  } else { // giant stone head, half sunk in the moss
+    ell(c, px, py + 2, 13, 15, '#6f7468'); ell(c, px - 2, py - 1, 10, 12, '#8a9081');
+    rrf(c, px - 9, py - 8, 18, 4, 2, '#5f6459'); // brow
+    circ(c, px - 4.5, py - 3, 2, '#3e423a'); circ(c, px + 4.5, py - 3, 2, '#3e423a');
+    poly(c, [px - 2, py - 3, px + 2, py - 3, px + 3, py + 5, px - 3, py + 5], '#767c6f');
+    line(c, px - 5, py + 9, px + 5, py + 9, '#4f544a', 2);
+    circ(c, px + 8, py - 9, 4, moss); circ(c, px - 9, py + 8, 3.5, moss); circ(c, px - 6, py - 12, 2.2, moss);
+  }
+}
+// Ancient Shrines: dynamic, glow in the owner's colour
+function drawShrines(c, tm) {
+  for (const s of G.shrines) {
+    const px = (s.tx + .5) * T, py = (s.ty + .5) * T;
+    if (!inView(px, py, 120) || !EXP[s.ty * MW + s.tx]) continue;
+    const col = s.owner >= 0 ? TEAM[s.owner] : '#e8d48a', pulse = 0.5 + 0.5 * Math.sin(tm * 2 + s.tx);
+    c.strokeStyle = col; c.globalAlpha = 0.35 + pulse * 0.25; c.lineWidth = 2; c.setLineDash([6, 8]);
+    c.beginPath(); c.arc(px, py, 3.5 * T, tm * 0.2, tm * 0.2 + TAU); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
+    glow(c, px, py, 46, col, 0.18 + pulse * 0.12);
+    // plinth and robed guardian with a glowing orb
+    c.save(); c.translate(px, py); c.scale(1.5, 1.5); c.translate(-px, -py);
+    ell(c, px + 5, py + 9, 20, 12, 'rgba(0,0,0,.35)');
+    poly(c, [px - 18, py, px, py - 10, px + 18, py, px, py + 12], '#6a6f63'); poly(c, [px - 15, py - 1, px, py - 9, px + 15, py - 1, px, py + 8], '#858a7c');
+    ell(c, px, py - 6, 9, 11, '#9ca292'); ell(c, px - 1, py - 8, 6, 8, '#b2b8a7');
+    circ(c, px, py - 19, 5.5, '#a5ab9b');
+    circ(c, px - 2, py - 20, 1.2, col); circ(c, px + 2, py - 20, 1.2, col);
+    glow(c, px, py - 30 - pulse * 3, 12, col, 0.8); circ(c, px, py - 30 - pulse * 3, 3.5, '#fff');
+    c.restore();
+    if (s.prog > 0 && s.capBy >= 0) { c.strokeStyle = TEAM[s.capBy]; c.lineWidth = 4; c.beginPath(); c.arc(px, py, 30, -Math.PI / 2, -Math.PI / 2 + TAU * s.prog); c.stroke(); }
+  }
+  // drifting fireflies over the forest
+  const hw = CW / 2 / cam.z, hh = CHh / 2 / cam.z, tx0 = Math.max(0, tileOf(cam.x - hw)), ty0 = Math.max(0, tileOf(cam.y - hh)), tx1 = Math.min(MW - 1, tileOf(cam.x + hw)), ty1 = Math.min(MH - 1, tileOf(cam.y + hh));
+  for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
+    const h = hash2(x, y, 77); if (h > 0.05 || TERR[y * MW + x] !== 4 && TERR[y * MW + x] !== 7) continue;
+    const a = tm * (0.5 + h * 8) + h * 100, fx = (x + .5) * T + Math.cos(a) * 14, fy = (y + .5) * T + Math.sin(a * 1.3) * 10, f = 0.5 + 0.5 * Math.sin(tm * 3 + h * 60);
+    c.globalAlpha = f; circ(c, fx, fy, 1.8, '#e8ff9a'); c.globalAlpha = f * 0.35; circ(c, fx, fy, 5, '#d8ff6a'); c.globalAlpha = 1;
+  }
+}
+function updateShrines() {
+  for (const s of G.shrines) {
+    if (s.owner >= 0 && !G.players[s.owner].alive) s.owner = -1;
+    const px = (s.tx + .5) * T, py = (s.ty + .5) * T, here = new Set();
+    query(px, py, 3.5 * T, e => { if (e.k === 'u' && !e.dead && !e.sub && e.race !== 'wild' && !US(e).worker && dist(e.x, e.y, px, py) < 3.5 * T) here.add(e.owner); });
+    if (here.size === 1) {
+      const o = here.values().next().value;
+      if (o !== s.owner) {
+        if (s.capBy !== o) { s.capBy = o; s.prog = 0; }
+        s.prog = Math.min(1, s.prog + 1 / 8);
+        if (s.prog >= 1) {
+          const prev = s.owner; s.owner = o; s.prog = 0; s.capBy = -1;
+          if (o === 0) { toast('Ancient Shrine claimed! +2 energy/s and it heals your troops nearby.', 'good'); sfx('buff'); }
+          else if (prev === 0) { toast(G.players[o].name + ' took one of your Ancient Shrines!', 'bad'); sfx('alert'); }
+          G.rings.push({x: px, y: py, r: 0, max: 4 * T, c: TEAM[o], t: 0.8});
+        }
+      } else s.prog = 0;
+    } else if (here.size === 0) s.prog = Math.max(0, s.prog - 0.1);
+    if (s.owner >= 0) {
+      G.players[s.owner].en += 2;
+      query(px, py, 5 * T, e => { if (e.k === 'u' && !e.dead && e.owner === s.owner && dist(e.x, e.y, px, py) < 5 * T) { const mx = US(e).hp; if (e.hp < mx) e.hp = Math.min(mx, e.hp + 6); } });
+    }
+  }
+}
 function drawRuins(c, x0, y0, x1, y1) {
   for (const r of G.ruins) {
     if (r.tx < x0 - 2 || r.tx > x1 + 2 || r.ty < y0 - 2 || r.ty > y1 + 2) continue;
     const px = (r.tx + .5) * T, py = (r.ty + .5) * T;
+    if (FOREST) { // a mossy fallen shrine with a relic cache
+      rrf(c, px - 34, py - 26, 68, 52, 4, 'rgba(110,115,100,.45)');
+      for (const [dx, dy] of [[-26, -18], [18, -20], [-24, 14], [22, 12]]) { circ(c, px + dx + 2, py + dy + 3, 7, 'rgba(0,0,0,.3)'); circ(c, px + dx, py + dy, 7, '#7c8173'); circ(c, px + dx - 1, py + dy - 2, 5, '#959a8b'); circ(c, px + dx + 3, py + dy + 2, 2.5, 'rgba(78,138,60,.85)'); }
+      c.save(); c.translate(px, py); c.rotate(0.5); rrf(c, -22, -5, 44, 10, 4, '#73786b'); rrf(c, -22, -5, 44, 4, 3, '#8d9284'); c.restore();
+      rrf(c, px - 9, py - 7, 18, 14, 2, '#5a4a30'); rrf(c, px - 9, py - 7, 18, 5, 2, '#7a6440'); circ(c, px, py, 2.2, '#ffd24a');
+      continue;
+    }
     c.fillStyle = 'rgba(120,120,130,.35)'; c.fillRect(px - 40, py - 32, 80, 64);
     c.fillStyle = '#6b6f78'; c.fillRect(px - 40, py - 32, 30, 8); c.fillRect(px - 40, py - 32, 8, 40); c.fillRect(px + 14, py + 22, 26, 8); c.fillRect(px + 32, py - 8, 8, 38);
     c.fillStyle = '#4a4e56'; c.fillRect(px - 14, py - 10, 24, 22); circ(c, px - 2, py + 1, 6, '#2c3038');
@@ -3115,6 +3338,7 @@ function render() {
   // decals
   for (const d of G.decals) { if (!inView(d.x, d.y, d.r)) continue; const a = Math.max(0, 1 - (G.time - d.t) / 90); if (a <= 0) continue; c.globalAlpha = a * 0.55; ell(c, d.x, d.y, d.r, d.r * 0.75, '#120c08'); c.globalAlpha = 1; }
   if (G.volc.length) drawVolcanoes(c, tm);
+  if (FOREST) drawShrines(c, tm);
   // resources
   for (const e of G.ents) if (e.k === 'r' && !e.dead && inView(e.x, e.y) && EXP[e.ty * MW + e.tx]) drawRes(c, e, tm);
   const selSet = new Set(G.sel);
@@ -3250,6 +3474,8 @@ function minimapBase() {
     ? [[201, 214, 226], [143, 154, 164], [125, 150, 178], [30, 78, 114], [40, 80, 70], [236, 242, 248], [180, 220, 240], [142, 194, 224]]
     : G.set.planet === 'volcanic'
     ? [[46, 42, 43], [77, 72, 70], [26, 24, 32], [220, 80, 20], [40, 34, 32], [120, 108, 48], [80, 70, 66], [100, 40, 22]]
+    : G.set.planet === 'forest'
+    ? [[38, 68, 43], [104, 88, 58], [110, 116, 102], [28, 74, 68], [20, 52, 28], [62, 108, 56], [120, 124, 112], [36, 80, 37]]
     : G.set.planet === 'desert'
     ? [[125, 106, 85], [180, 138, 85], [168, 113, 74], [31, 106, 122], [90, 90, 48], [74, 64, 56], [90, 160, 160], [200, 150, 79]]
     : [[42, 84, 70], [154, 123, 76], [100, 92, 84], [27, 74, 114], [24, 60, 48], [74, 52, 98], [58, 120, 150], [200, 150, 79]];
@@ -3273,6 +3499,7 @@ function renderMinimap() {
   }
   const t = G.time;
   if (CYB) for (const sw of G.sweeps) { c.fillStyle = 'rgba(255,40,90,.4)'; c.fillRect(sw.x * k, sw.y * k, sw.w * k, sw.h * k); }
+  if (FOREST) for (const sh of G.shrines) { if (!EXP[sh.ty * MW + sh.tx]) continue; const x = (sh.tx + .5) * T * k, y = (sh.ty + .5) * T * k, r = 3.5 * DPR; c.fillStyle = sh.owner >= 0 ? TEAM[sh.owner] : '#e8d48a'; c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.closePath(); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = DPR * 0.8; c.stroke(); }
   if (ICE) for (const s of G.storms) { c.fillStyle = 'rgba(230,240,255,.35)'; c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = DPR; c.beginPath(); c.arc(s.x * k, s.y * k, s.r * k, 0, TAU); c.fill(); c.stroke(); }
   for (const p of G.pings) { if (!isVisibleAt(p.x, p.y) && !EXP[tileOf(p.y) * MW + tileOf(p.x)]) continue; const f = (t - p.t) % 1; c.strokeStyle = 'rgba(255,70,50,' + (1 - f) + ')'; c.lineWidth = 1.5 * DPR; c.beginPath(); c.arc(p.x * k, p.y * k, (3 + f * 8) * DPR, 0, TAU); c.stroke(); }
   if (G.set.tut) { const m = tutMarkPos(); if (m) { const f = performance.now() / 1000 % 1; c.strokeStyle = '#5dff8a'; c.lineWidth = 2 * DPR; c.beginPath(); c.arc(m.x * k, m.y * k, (4 + f * 7) * DPR, 0, TAU); c.stroke(); } }
@@ -3790,7 +4017,7 @@ function saveGame(silent, key) {
   key = key || 'sw_save';
   try {
     const ents = G.ents.filter(e => !e.dead).map(e => Object.assign({}, e));
-    const data = {v: 1, set: G.set, seed: G.seed, time: G.time, nextId: G.nextId, players: G.players, ents, exp: encodeExp(), ruins: G.ruins, clusters: G.clusters, obj: G.obj, stats: G.stats, found: G.found, dragonMax: G.dragonMax, dragonNext: G.dragonNext, cam: {x: cam.x, y: cam.y, z: cam.z}};
+    const data = {v: 1, set: G.set, seed: G.seed, time: G.time, nextId: G.nextId, players: G.players, ents, exp: encodeExp(), ruins: G.ruins, clusters: G.clusters, obj: G.obj, stats: G.stats, found: G.found, shrines: G.shrines, dragonMax: G.dragonMax, dragonNext: G.dragonNext, cam: {x: cam.x, y: cam.y, z: cam.z}};
     const meta = {race: G.set.race, planet: G.set.planet, level: G.set.level, map: G.set.map, time: G.time, at: Date.now(), thumb: saveThumb()};
     localStorage.setItem(key, JSON.stringify(data));
     try { localStorage.setItem(key + '_m', JSON.stringify(meta)); } catch (e) { meta.thumb = ''; localStorage.setItem(key + '_m', JSON.stringify(meta)); }
@@ -3807,6 +4034,7 @@ function loadGame(key) {
   EXP = null;
   initState(data.set, data.seed);
   G.volc = mkVolcanoes(lmap);
+  G.statues = lmap.statues; G.temples = lmap.temples; G.shrines = data.shrines || lmap.temples.map(t => ({tx: t.tx, ty: t.ty, owner: -1, capBy: -1, prog: 0})); forestIndex();
   G.time = data.time; G.dragonMax = data.dragonMax || 0; G.dragonNext = data.dragonNext || 0; G.ruins = data.ruins; G.clusters = data.clusters; G.obj = data.obj; G.stats = data.stats; G.found = data.found || {};
   G.players = data.players;
   decodeExp(data.exp);
@@ -3877,7 +4105,7 @@ function sfx(n, x, y) {
 function initState(set, seed) {
   G = {set: Object.assign({}, set), seed, time: 0, nextId: 1, ents: [], byId: new Map(), players: [], sel: [], mode: null, place: null, page: null,
     proj: [], beams: [], volc: [], bombs: [], storms: [], stormT: 110, sweeps: [], sweepT: 95, parts: [], rings: [], texts: [], decals: [], marks: [], strikes: [], pings: [], resLoad: {}, found: {},
-    dragonMax: 0, dragonNext: 0, stats: {mined: 0, trained: 0, built: 0, kills: 0, lost: 0, razed: 0, blost: 0}, obj: 0, fogT: 0, slowT: 0, autoT: 90, alertT: -99, dirty: false, paused: false, over: false, ruins: [], clusters: []};
+    dragonMax: 0, dragonNext: 0, stats: {mined: 0, trained: 0, built: 0, kills: 0, lost: 0, razed: 0, blost: 0}, obj: 0, fogT: 0, slowT: 0, autoT: 90, alertT: -99, dirty: false, paused: false, over: false, ruins: [], clusters: [], statues: [], temples: [], shrines: []};
 }
 function newGame(set) {
   set = Object.assign({}, set);
@@ -3888,6 +4116,7 @@ function newGame(set) {
   EXP = null;
   initState(set, seed);
   G.ruins = map.ruins; G.clusters = map.clusters; G.volc = mkVolcanoes(map);
+  G.statues = map.statues; G.temples = map.temples; G.shrines = map.temples.map(t => ({tx: t.tx, ty: t.ty, owner: -1, capBy: -1, prog: 0})); forestIndex();
   rebuildBlock(); astarInit(); gridInit(); fogInit(); minimapBase(); CHUNKS.clear();
   for (let i = 0; i < n; i++) {
     const race = i === 0 ? set.race : set.foe || PLAY_RACES[Math.random() * PLAY_RACES.length | 0];
@@ -3910,7 +4139,7 @@ function newGame(set) {
     if (i === 0) { cam.x = hq.x; cam.y = hq.y; cam.z = 1; }
   });
   creepInit(); startPlaying();
-  if (!set.tut) toast(set.planet === 'desert' ? 'Commander, we have landed on a desert world. Stay off the open dunes: sand dragons hunt there!' : set.planet === 'cyber' ? 'Commander, we have landed on a cyber world. Ride the neon data highways and dodge the firewall sweeps!' : set.planet === 'ice' ? 'Commander, we have landed on an ice world. Lake ice is fast, deep snow is slow, and watch the skies for blizzards!' : set.planet === 'volcanic' ? 'Commander, we have landed on a volcanic world. Avoid glowing ground and watch for eruptions!' : 'Commander, we have landed. Build your base and prepare for war!', 'good');
+  if (!set.tut) toast(set.planet === 'desert' ? 'Commander, we have landed on a desert world. Stay off the open dunes: sand dragons hunt there!' : set.planet === 'cyber' ? 'Commander, we have landed on a cyber world. Ride the neon data highways and dodge the firewall sweeps!' : set.planet === 'ice' ? 'Commander, we have landed on an ice world. Lake ice is fast, deep snow is slow, and watch the skies for blizzards!' : set.planet === 'volcanic' ? 'Commander, we have landed on a volcanic world. Avoid glowing ground and watch for eruptions!' : set.planet === 'forest' ? 'Commander, we have landed on a forest world. Ferns slow us down, and the ancient temples hide shrines worth claiming!' : 'Commander, we have landed. Build your base and prepare for war!', 'good');
 }
 function startPlaying() {
   $('menu').classList.add('hidden'); $('over').classList.add('hidden'); $('pause').classList.add('hidden');
