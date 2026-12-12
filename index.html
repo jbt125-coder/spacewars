@@ -273,6 +273,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <button class="mbtn alt" id="pLayout">Layout: Auto</button>
     <button class="mbtn alt" id="pSound">Sound: On</button>
     <button class="mbtn alt" id="pMusic">Music: On</button>
+    <button class="mbtn alt" id="pRings">Team rings: Auto</button>
     <button class="mbtn alt" id="pHelp">How to Play</button>
     <button class="mbtn alt" id="pQuit" style="border-color:rgba(255,90,90,.6)">Quit to Main Menu</button>
   </div>
@@ -306,6 +307,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <p><b>Command:</b> with units selected, tap the ground to move, tap an enemy to attack, or tap minerals/crystals with workers to harvest. Use <b>Attack</b> to attack-move and <b>Patrol</b> to guard a route.</p>
     <p><b>Economy:</b> workers carry minerals and energy crystals back to your main base or a depot. Power buildings raise your population cap and generate energy. Resource fields run out, so expand.</p>
     <p><b>Build:</b> tap <b>Build</b>, choose a structure, tap the map to position it, then <b>Confirm</b>. A worker walks over and builds it. Buildings must be inside your territory (near your buildings); depots and new bases can go anywhere you've explored. Select a finished building and tap <b>Sell</b> twice to remove it for half its cost (less if it is damaged); your last command center can't be sold. With workers selected, tap a damaged building to repair it for free.</p>
+    <p><b>Team rings:</b> when two clans on the map are the same civilization, every unit gets a colored ring on the ground and every building a colored border in its clan's color (yours is cyan), so you can tell friend from foe. Change it in the pause menu: Auto, Always or Off.</p>
     <p><b>Scouts:</b> Aliens, Crystallans, Drakon, Phantom and the Corruption can train a tiny flying scout at their main base. It's fast, cheap and quick to build but dies easily: send it to find rival clans. Scouts can't shoot until you research <b>Scout Weapons</b> at your main base (it takes four times as long as building a scout). Phantom and Crystallans can research <b>Cloaking</b> at their laboratory so their scouts stay hidden unless an enemy is right next to them.</p>
     <p><b>Death Spores (Zyrak Swarm):</b> research it at the <b>Hive Core</b>. When a Zyrak unit dies it bursts into a short spore cloud: enemies inside are stunned, and Zyrak inside can't be targeted, so the rest can escape. More deaths in the same place make the cloud bigger and last longer.</p>
     <p><b>Battleships:</b> Humans, Robots and the Ecliptic can upgrade their air building (select it, tap <b>Battleship Upgrade</b>). The refit takes four times as long as building a flyer and the building builds nothing meanwhile, but afterwards it can also build a huge capital ship: the Battlecruiser, Iron Dreadnought or Sun Dreadnought.</p>
@@ -3588,6 +3590,11 @@ function clampCam() {
   cam.x = W > hw * 2 ? clamp(cam.x, hw - 40, W - hw + 40) : W / 2;
   cam.y = H > hh * 2 ? clamp(cam.y, hh - 40, H - hh + 40) : H / 2;
 }
+// does any civilization appear more than once among the clans on this map?
+function dupRaces() {
+  if (G.dupK !== G.players.length) { G.dupK = G.players.length; const rs = G.players.filter(p => !p.neutral).map(p => p.race); G.dup = new Set(rs).size < rs.length; }
+  return G.dup;
+}
 function render() {
   const c = ctx, tm = performance.now() / 1000;
   clampCam();
@@ -3609,6 +3616,8 @@ function render() {
   // resources
   for (const e of G.ents) if (e.k === 'r' && !e.dead && inView(e.x, e.y) && EXP[e.ty * MW + e.tx]) drawRes(c, e, tm);
   const selSet = new Set(G.sel);
+  // team rings: on when two clans on the map share a civilization (or always/off from the pause menu)
+  const rings = !G.demo && (PREF.rings === 'always' || (PREF.rings === 'auto' && dupRaces()));
   // buildings
   for (const b of G.ents) {
     if (b.k !== 'b' || b.dead || !inView(b.x, b.y, b.sz * T)) continue;
@@ -3620,6 +3629,7 @@ function render() {
     if (!b.built) c.globalAlpha = 0.45 + b.prog * 0.45;
     drawBuildingShape(c, b.race, b.type, s, TEAM[b.owner], vis ? tm : 0, b.aim);
     c.globalAlpha = 1;
+    if (rings && b.race !== 'wild') { c.strokeStyle = TEAM[b.owner]; c.globalAlpha = vis ? 0.9 : 0.5; c.lineWidth = 2.5; rr(c, -s / 2 + 1, -s / 2 + 1, s - 2, s - 2, 5); c.stroke(); c.globalAlpha = 1; }
     if (!b.built) {
       c.save(); c.beginPath(); c.rect(-s / 2, -s / 2, s, s); c.clip();
       c.strokeStyle = 'rgba(255,210,90,.45)'; c.lineWidth = 1.5; c.beginPath();
@@ -3646,8 +3656,9 @@ function render() {
   const drawU = u => {
     if (u.race === 'wild') { drawDragon(c, u, tm); if (selSet.has(u.id) && !u.sub) { c.strokeStyle = '#ff5050'; c.lineWidth = 2; c.beginPath(); c.ellipse(u.x, u.y, 42, 32, 0, 0, TAU); c.stroke(); } return; }
     const sel = selSet.has(u.id), lift = u.fly ? 12 + Math.sin(tm * 3 + u.id) * 2 : 0;
+    if (rings && u.race !== 'wild') { const ry = u.y + (u.fly ? 6 : 2), rx = u.r + 3; c.globalAlpha = 0.28; c.fillStyle = TEAM[u.owner]; c.beginPath(); c.ellipse(u.x, ry, rx, rx * 0.68, 0, 0, TAU); c.fill(); c.globalAlpha = 0.95; c.strokeStyle = TEAM[u.owner]; c.lineWidth = 1.8; c.stroke(); c.globalAlpha = 1; }
     if (u.fly) ell(c, u.x + 4, u.y + 8, u.r * .8, u.r * .45, 'rgba(0,0,0,.3)'); else ell(c, u.x + 2, u.y + 3, u.r, u.r * .65, 'rgba(0,0,0,.3)');
-    if (sel) { c.strokeStyle = u.owner === 0 ? '#5dff8a' : '#ff5050'; c.lineWidth = 1.5; c.beginPath(); c.ellipse(u.x, u.y + (u.fly ? 4 : 2), u.r + 4, (u.r + 4) * .7, 0, 0, TAU); c.stroke(); }
+    if (sel) { const sr = u.r + (rings ? 7 : 4); c.strokeStyle = u.owner === 0 ? '#5dff8a' : '#ff5050'; c.lineWidth = rings ? 2.8 : 1.5; c.beginPath(); c.ellipse(u.x, u.y + (u.fly ? 4 : 2), sr, sr * .7, 0, 0, TAU); c.stroke(); }
     if (u.temp) { c.strokeStyle = 'rgba(125,255,58,' + (0.5 + 0.3 * Math.sin(tm * 6)) + ')'; c.lineWidth = 2; c.setLineDash([3, 3]); c.beginPath(); c.arc(u.x, u.y - lift, u.r + 5, 0, TAU); c.stroke(); c.setLineDash([]); }
     if (u.buffT > 0) { c.strokeStyle = u.buffK === 'evo' ? 'rgba(125,255,74,.7)' : u.buffK === 'rage' ? 'rgba(255,60,30,.85)' : 'rgba(255,138,28,.8)'; c.lineWidth = 2; c.beginPath(); c.arc(u.x, u.y - lift, u.r + 3 + Math.sin(tm * 10) * 1.5, 0, TAU); c.stroke(); }
     c.save(); c.translate(u.x, u.y - lift); c.rotate(u.ang);
@@ -3799,7 +3810,7 @@ function icon(race, kind, type) {
 /* ============================== UI ============================== */
 const ctx = $('cv').getContext('2d'), mctx = $('mm').getContext('2d');
 let UIK = '', uiTimer = 0, PANEL_COLLAPSED = false;
-const PREF = Object.assign({layout: 'auto', sound: true, music: true, mm: true}, JSON.parse(localStorage.getItem('sw_prefs') || '{}'));
+const PREF = Object.assign({layout: 'auto', sound: true, music: true, rings: 'auto', mm: true}, JSON.parse(localStorage.getItem('sw_prefs') || '{}'));
 const savePrefs = () => localStorage.setItem('sw_prefs', JSON.stringify(PREF));
 function uiDirty() { UIK = ''; }
 function toast(msg, cls, onTap) {
@@ -4919,6 +4930,7 @@ $('sBack').addEventListener('click', () => { $('slots').classList.add('hidden');
 function refreshMenuSaves() { const any = hasSave(); $('mContinue').classList.toggle('hidden', !any); $('mLoad').classList.toggle('hidden', !any); }
 $('pLayout').addEventListener('click', () => { const ks = ['auto', 'portrait', 'landscape']; PREF.layout = ks[(ks.indexOf(PREF.layout) + 1) % 3]; savePrefs(); applyLayout(); refreshPauseLabels(); uiDirty(); });
 $('pSound').addEventListener('click', () => { PREF.sound = !PREF.sound; savePrefs(); refreshPauseLabels(); });
+$('pRings').addEventListener('click', () => { const ks = ['auto', 'always', 'off']; PREF.rings = ks[(ks.indexOf(PREF.rings) + 1) % 3]; savePrefs(); refreshPauseLabels(); });
 $('pMusic').addEventListener('click', () => { PREF.music = !PREF.music; savePrefs(); refreshPauseLabels(); audioUnlock(); });
 $('mMusic').addEventListener('click', e => { e.stopPropagation(); PREF.music = !PREF.music; savePrefs(); audioUnlock(); refreshMusicBtn(); });
 function refreshMusicBtn() { $('mMusic').textContent = '♪'; $('mMusic').classList.toggle('off', !PREF.music); $('mMusic').title = PREF.music ? 'Music on' : 'Music off'; }
@@ -4928,7 +4940,7 @@ $('pQuit').addEventListener('click', () => { saveGame(true); G = null; showMenu(
 $('oNext').addEventListener('click', () => { const set = Object.assign({}, G.set, {level: G.set.level + 1}); SETUP.level = set.level; localStorage.setItem('sw_setup', JSON.stringify(SETUP)); G = null; newGame(set); sfx('build'); });
 $('oNew').addEventListener('click', () => { G = null; showMenu(); $('mMain').classList.add('hidden'); $('mSetup').classList.remove('hidden'); buildSetup(); });
 $('oMenu').addEventListener('click', () => { G = null; showMenu(); });
-function refreshPauseLabels() { $('pLayout').textContent = 'Layout: ' + PREF.layout[0].toUpperCase() + PREF.layout.slice(1); $('pSound').textContent = 'Sound: ' + (PREF.sound ? 'On' : 'Off'); $('pMusic').textContent = 'Music: ' + (PREF.music ? 'On' : 'Off'); $('pLoad').classList.toggle('dis', !hasSave()); }
+function refreshPauseLabels() { $('pLayout').textContent = 'Layout: ' + PREF.layout[0].toUpperCase() + PREF.layout.slice(1); $('pSound').textContent = 'Sound: ' + (PREF.sound ? 'On' : 'Off'); $('pMusic').textContent = 'Music: ' + (PREF.music ? 'On' : 'Off'); $('pRings').textContent = 'Team rings: ' + {auto: 'Auto (same clans)', always: 'Always', off: 'Off'}[PREF.rings]; $('pLoad').classList.toggle('dis', !hasSave()); }
 function showMenu() {
   $('pause').classList.add('hidden'); $('over').classList.add('hidden'); $('menu').classList.remove('hidden');
   $('mMain').classList.remove('hidden'); $('mSetup').classList.add('hidden');
