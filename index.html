@@ -279,7 +279,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <p><b>Select:</b> tap a unit or building. Double-tap on or near your units to select every troop in that small area, mixed types together (miners nearby are left alone). Turn on <b>⬚</b> to drag a box around several units (two fingers still scroll).</p>
     <p><b>Command:</b> with units selected, tap the ground to move, tap an enemy to attack, or tap minerals/crystals with workers to harvest. Use <b>Attack</b> to attack-move and <b>Patrol</b> to guard a route.</p>
     <p><b>Economy:</b> workers carry minerals and energy crystals back to your main base or a depot. Power buildings raise your population cap and generate energy. Resource fields run out, so expand.</p>
-    <p><b>Build:</b> tap <b>Build</b>, choose a structure, tap the map to position it, then <b>Confirm</b>. A worker walks over and builds it. Buildings must be inside your territory (near your buildings); depots and new bases can go anywhere you've explored.</p>
+    <p><b>Build:</b> tap <b>Build</b>, choose a structure, tap the map to position it, then <b>Confirm</b>. A worker walks over and builds it. Buildings must be inside your territory (near your buildings); depots and new bases can go anywhere you've explored. Select a finished building and tap <b>Sell</b> twice to remove it for half its cost (less if it is damaged); your last command center can't be sold. With workers selected, tap a damaged building to repair it for free.</p>
     <p><b>Desert World:</b> build on rock plateaus; open dunes can't hold structures. <b>Sand dragons</b> burrow under the dunes and hunt ground units on the sand. Watch for the red warning ring and run! Flyers and units on rock are safe. A surfaced dragon can be killed for a big mineral bounty.</p>
     <p><b>Forest World:</b> giant trees block movement, so follow the dirt trails. Fern thickets slow ground units and cannot hold buildings. Each overgrown temple has an <b>Ancient Shrine</b> at its heart: keep combat troops beside it, with no enemies nearby, for 8 seconds to claim it. A shrine gives its owner +2 energy per second and heals their troops close by. Rival clans will try to take them too.</p>
     <p><b>Lab &amp; upgrades:</b> every civilization's lab building unlocks its elite unit and special ability, and researches <b>Weapons</b> (+10% damage) and <b>Armor</b> (+1) upgrades, three levels each.</p>
@@ -1129,6 +1129,18 @@ function enqueue(b, utype) {
   b.q.push({u: utype, t: 0});
   if (b.owner === 0) { b.lastU = utype; if (b.auto && b.auto.on && !b.auto.tpl.includes(utype)) b.auto.tpl.push(utype); }
   return '';
+}
+// selling returns half the cost, scaled by remaining health
+function sellValue(b) { const st = BS(b), f = 0.5 * clamp(b.hp / st.hp, 0, 1); return [Math.floor(st.cost[0] * f), Math.floor(st.cost[1] * f)]; }
+function sellBuilding(b) {
+  const p = G.players[b.owner], v = sellValue(b);
+  for (let i = b.q.length - 1; i >= 0; i--) cancelQueue(b, i); // queued units are refunded in full
+  if (b.res) { const c = upCost(b.res.lv); p.min += c[0]; p.en += c[1]; b.res = null; }
+  p.min += v[0]; p.en += v[1];
+  if (inView(b.x, b.y)) { explode(b.x, b.y, 18, false, 'sand'); floatText(b.x, b.y - 20, '+' + v[0] + (v[1] ? ' +' + v[1] + '⚡' : ''), '#9ef0ff'); }
+  b.dead = 1; G.dirty = true; G.byId.delete(b.id); setBlock(b, 0);
+  const si = G.sel.indexOf(b.id); if (si >= 0) G.sel.splice(si, 1);
+  return v;
 }
 function cancelQueue(b, idx) {
   const it = b.q[idx]; if (!it) return;
@@ -3616,6 +3628,9 @@ function renderPanel() {
         const lv = upLv(0, k), c = upCost(lv + 1), maxed = lv >= 3, busy = !!b.res;
         grid += btn('r:' + k, (k === 'w' ? 'Weapons ' : 'Armor ') + (maxed ? 'MAX' : lv + 1), {g: k === 'w' ? '⚔' : '⛨', cost: maxed ? 'Level ' + lv : busy && b.res.k === k ? 'Researching' : costStr(c), dis: maxed || busy || p.min < c[0] || p.en < c[1]});
       }
+      const lastHQ = b.type === 'hq' && G.ents.filter(e => e.k === 'b' && !e.dead && e.owner === 0 && e.type === 'hq' && e.built).length < 2;
+      const armed = G.sellArm && G.sellArm.id === b.id && G.time < G.sellArm.t;
+      grid += btn('sell', armed ? 'Confirm Sell' : 'Sell', {g: '💰', cls: 'red', cost: lastHQ ? 'Last base' : '+' + costStr(sellValue(b)), dis: lastHQ});
     }
     grid += btn('desel', 'Close', {g: '✕'});
   } else {
@@ -3810,6 +3825,14 @@ function act(a) {
     case 'cr': { const b = selEnts()[0]; if (b && b.res) { const p = G.players[0], c = upCost(b.res.lv); p.min += c[0]; p.en += c[1]; b.res = null; toast('Research cancelled'); } break; }
     case 'rally': setMode('rally', 'RALLY: tap where new units gather'); break;
     case 'auto': { const b = selEnts()[0]; if (!b || b.k !== 'b') break; setAuto(b, !b.auto); toast(b.auto ? 'Auto queue ON: ' + b.auto.tpl.map(k => R.units[k].name).join(' + ') + '. Queue other units to add them to the cycle.' : 'Auto queue OFF', b.auto ? 'good' : ''); break; }
+    case 'sell': {
+      const b = selEnts()[0]; if (!b || b.k !== 'b' || b.owner !== 0 || !b.built) break;
+      if (b.type === 'hq' && G.ents.filter(e => e.k === 'b' && !e.dead && e.owner === 0 && e.type === 'hq' && e.built).length < 2) { toast('You cannot sell your last ' + BS(b).name, 'bad'); break; }
+      if (!(G.sellArm && G.sellArm.id === b.id && G.time < G.sellArm.t)) { G.sellArm = {id: b.id, t: G.time + 4}; toast('Tap Confirm Sell to sell the ' + BS(b).name + ' for ' + costStr(sellValue(b))); uiDirty(); break; }
+      G.sellArm = null; const v = sellBuilding(b); setSel([]); sfx('pop');
+      toast(BS(b).name + ' sold for ' + costStr(v), 'good');
+      break;
+    }
     case 'cancelSite': {
       const b = selEnts()[0]; if (!b || b.built) break;
       const st = BS(b); p.min += Math.floor(st.cost[0] * 0.75); p.en += Math.floor(st.cost[1] * 0.75);
