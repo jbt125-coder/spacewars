@@ -509,7 +509,7 @@ function costStr(c) { return c[0] + (c[1] ? ' · ' + c[1] + '⚡' : ''); }
 const PASS = [1, 1, 0, 0, 0, 1, 1, 1];
 // Ice: 0 packed snow, 1 tundra gravel, 2 ice cliffs, 3 open water, 4 frozen pines, 5 deep snow (slow), 6 ice ford, 7 lake ice (fast, not buildable)
 // Cyber: 0 circuit floor, 1 data plates, 2 server towers, 3 data void, 4 crystal cores, 5 glitch floor, 6 light bridge, 7 data highway (fast, not buildable)
-let MW = 0, MH = 0, TERR = null, BLOCK = null, VIS = null, EXP = null, VOLC = false, ICE = false, CYB = false;
+let MW = 0, MH = 0, TERR = null, BLOCK = null, BOWN = null, VIS = null, EXP = null, VOLC = false, ICE = false, CYB = false;
 
 function genMap(seed, size, nPlayers, planet) {
   const desert = planet === 'desert', volcanic = planet === 'volcanic';
@@ -707,16 +707,20 @@ function mkRes(r) {
 }
 function setBlock(b, v) {
   for (let y = b.ty; y < b.ty + b.sz; y++) for (let x = b.tx; x < b.tx + b.sz; x++) {
-    const i = y * MW + x; BLOCK[i] = v ? v : (PASS[TERR[i]] ? 0 : 1);
+    const i = y * MW + x; BLOCK[i] = v ? v : (PASS[TERR[i]] ? 0 : 1); BOWN[i] = v === 2 ? b.owner + 1 : 0;
   }
 }
 function rebuildBlock() {
-  BLOCK = new Uint8Array(MW * MH);
+  BLOCK = new Uint8Array(MW * MH); BOWN = new Uint8Array(MW * MH);
   for (let i = 0; i < MW * MH; i++) BLOCK[i] = PASS[TERR[i]] ? 0 : 1;
 }
 const tileOf = v => Math.floor(v / T);
 const passable = (tx, ty) => tx >= 0 && ty >= 0 && tx < MW && ty < MH && BLOCK[ty * MW + tx] === 0;
 const passAt = (x, y) => passable(tileOf(x), tileOf(y));
+// "thru" mode: a unit may squeeze through its own side's buildings when they wall off its route
+let THRU = 0; // owner + 1 whose buildings are walkable for the current search
+const passThru = (tx, ty) => { if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) return false; const i = ty * MW + tx, b = BLOCK[i]; return b === 0 || (b === 2 && BOWN[i] === THRU); };
+const uPass = (u, x, y) => { if (!u.thru) return passAt(x, y); THRU = u.owner + 1; return passThru(tileOf(x), tileOf(y)); };
 
 /* ============================== PATHFINDING (A*) ============================== */
 let AS = null;
@@ -739,7 +743,8 @@ function hpop() {
   return top;
 }
 const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
-function astar(sx, sy, goal, hx, hy, maxIt) {
+function astar(sx, sy, goal, hx, hy, maxIt, thruCost) {
+  const pf = thruCost ? passThru : passable;
   const gen = ++AS.gen, W = MW; AS.hi.length = 0; AS.hf.length = 0;
   const h = (x, y) => { const dx = Math.abs(x - hx), dy = Math.abs(y - hy); return dx + dy - 0.586 * Math.min(dx, dy); };
   const s = sy * W + sx; AS.g[s] = 0; AS.from[s] = -1; AS.open[s] = gen; hpush(s, h(sx, sy));
@@ -753,10 +758,10 @@ function astar(sx, sy, goal, hx, hy, maxIt) {
     const hh = h(cx, cy); if (hh < bestH) { bestH = hh; best = cur; }
     for (let d = 0; d < 8; d++) {
       const D = DIRS[d], nx = cx + D[0], ny = cy + D[1];
-      if (!passable(nx, ny)) continue;
-      if (d >= 4 && (!passable(cx + D[0], cy) || !passable(cx, cy + D[1]))) continue;
+      if (!pf(nx, ny)) continue;
+      if (d >= 4 && (!pf(cx + D[0], cy) || !pf(cx, cy + D[1]))) continue;
       const ni = ny * W + nx; if (AS.closed[ni] === gen) continue;
-      const ng = AS.g[cur] + D[2] * ((TERR[ni] === 7 ? (VOLC ? 3 : ICE || CYB ? 1 : 1.6) : TERR[ni] === 5 && ICE ? 1.5 : 1)); // prefer rock over dragon dunes / hot ground
+      const ng = AS.g[cur] + D[2] * (BLOCK[ni] === 2 ? thruCost : 1) * ((TERR[ni] === 7 ? (VOLC ? 3 : ICE || CYB ? 1 : 1.6) : TERR[ni] === 5 && ICE ? 1.5 : 1)); // prefer rock over dragon dunes / hot ground
       if (AS.open[ni] !== gen || ng < AS.g[ni]) { AS.open[ni] = gen; AS.g[ni] = ng; AS.from[ni] = cur; hpush(ni, ng + h(nx, ny) * 1.05); }
     }
   }
@@ -767,9 +772,12 @@ function astar(sx, sy, goal, hx, hy, maxIt) {
   for (const i of out) pts.push((i % W + 0.5) * T, (((i / W) | 0) + 0.5) * T);
   return {pts, found: found >= 0};
 }
-function lineClear(x0, y0, x1, y1) {
+function lineClear(x0, y0, x1, y1, thru) {
   const d = dist(x0, y0, x1, y1), n = Math.ceil(d / 10);
-  for (let i = 1; i <= n; i++) { const f = i / n; if (!passAt(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f)) return false; }
+  for (let i = 1; i <= n; i++) {
+    const f = i / n, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f;
+    if (thru ? !passThru(tileOf(x), tileOf(y)) || BLOCK[tileOf(y) * MW + tileOf(x)] === 2 : !passAt(x, y)) return false; // never shortcut across a building
+  }
   return true;
 }
 function nearestPassable(tx, ty, maxR) {
@@ -786,7 +794,7 @@ function nearestPassable(tx, ty, maxR) {
 }
 // Sets unit path toward point or entity (building/resource: path to an adjacent tile)
 function setPath(u, gx, gy, ent) {
-  u.pi = 0; u.stk = 0;
+  u.pi = 0; u.stk = 0; u.thru = 0;
   if (u.fly || u.phaseT > 0) { u.path = [gx, gy]; return true; }
   let sx = tileOf(u.x), sy = tileOf(u.y);
   let goal, hx, hy, exact = null;
@@ -805,14 +813,20 @@ function setPath(u, gx, gy, ent) {
     else u.path = exact ? exact : [(hx + .5) * T, (hy + .5) * T];
     return true;
   }
-  const res = astar(sx, sy, goal, hx, hy, 5000);
+  let res = astar(sx, sy, goal, hx, hy, 5000);
+  // Boxed in by our own buildings (or stuck twice in a tight gap): walk through them instead
+  if (!res.found || (u.stuckN || 0) >= 2) {
+    THRU = u.owner + 1;
+    const r2 = astar(sx, sy, goal, hx, hy, 5000, res.found ? 1.5 : 6);
+    if (r2.found) { res = r2; u.thru = 1; }
+  }
   let p = res.pts;
   if (exact && res.found) { p.length -= 2; p.push(exact[0], exact[1]); }
   // smooth: drop intermediate waypoints with clear line of sight
   const sm = []; let cx = u.x, cy = u.y, i = 0;
   while (i < p.length) {
     let j = i;
-    while (j + 2 < p.length && lineClear(cx, cy, p[j + 2], p[j + 3])) j += 2;
+    while (j + 2 < p.length && lineClear(cx, cy, p[j + 2], p[j + 3], u.thru)) j += 2;
     sm.push(p[j], p[j + 1]); cx = p[j]; cy = p[j + 1]; i = j + 2;
   }
   u.path = sm.length ? sm : null;
@@ -1096,16 +1110,16 @@ function moveStep(u, dt, spd) {
   u.ang = angLerp(u.ang, Math.atan2(dy, dx), dt * 10);
   u.anim += step;
   if (d <= step + 0.5) {
-    if (u.fly || u.phaseT > 0 || passAt(tx, ty)) { u.x = tx; u.y = ty; }
+    if (u.fly || u.phaseT > 0 || uPass(u, tx, ty)) { u.x = tx; u.y = ty; }
     u.pi += 2; u.stk = 0;
     if (u.pi >= u.path.length) { u.path = null; return true; }
     return false;
   }
   const nx = u.x + dx / d * step, ny = u.y + dy / d * step;
   const ox = u.x, oy = u.y;
-  if (u.fly || u.phaseT > 0 || passAt(nx, ny)) { u.x = nx; u.y = ny; }
-  else if (passAt(nx, u.y)) u.x = nx;
-  else if (passAt(u.x, ny)) u.y = ny;
+  if (u.fly || u.phaseT > 0 || uPass(u, nx, ny)) { u.x = nx; u.y = ny; }
+  else if (uPass(u, nx, u.y)) u.x = nx;
+  else if (uPass(u, u.x, ny)) u.y = ny;
   const moved = Math.hypot(u.x - ox, u.y - oy);
   if (moved < step * 0.25) { u.stk = (u.stk || 0) + dt; if (u.stk > 1.2) { u.stk = 0; u.path = null; u.stuckN = (u.stuckN || 0) + 1; return true; } }
   return false;
@@ -1232,7 +1246,7 @@ function updateUnit(u, dt) {
     if (px || py) {
       const k = Math.min(1, dt * (u.path ? 3 : 8)) * 0.5;
       const nx = u.x + px * k, ny = u.y + py * k;
-      if (passAt(nx, ny)) { u.x = nx; u.y = ny; }
+      if (uPass(u, nx, ny)) { u.x = nx; u.y = ny; }
     }
   } else if (u.fly) {
     let px = 0, py = 0;
@@ -1240,7 +1254,8 @@ function updateUnit(u, dt) {
     u.x += px * dt * 30; u.y += py * dt * 30;
   }
   // unstick from blocked tiles (e.g. a building placed on top)
-  if (!u.fly && !passAt(u.x, u.y)) {
+  if (u.thru && !u.path) u.thru = 0;
+  if (!u.fly && !u.thru && !passAt(u.x, u.y)) {
     const np = nearestPassable(tileOf(u.x), tileOf(u.y), 6);
     if (np) { const tx = (np[0] + 0.5) * T, ty = (np[1] + 0.5) * T, d = dist(u.x, u.y, tx, ty) || 1, s = Math.min(d, 120 * dt); u.x += (tx - u.x) / d * s; u.y += (ty - u.y) / d * s; }
   }
