@@ -306,7 +306,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <p><b>Command:</b> with units selected, tap the ground to move, tap an enemy to attack, or tap minerals/crystals with workers to harvest. Use <b>Attack</b> to attack-move and <b>Patrol</b> to guard a route.</p>
     <p><b>Economy:</b> workers carry minerals and energy crystals back to your main base or a depot. Power buildings raise your population cap and generate energy. Resource fields run out, so expand.</p>
     <p><b>Build:</b> tap <b>Build</b>, choose a structure, tap the map to position it, then <b>Confirm</b>. A worker walks over and builds it. Buildings must be inside your territory (near your buildings); depots and new bases can go anywhere you've explored. Select a finished building and tap <b>Sell</b> twice to remove it for half its cost (less if it is damaged); your last command center can't be sold. With workers selected, tap a damaged building to repair it for free.</p>
-    <p><b>Scouts:</b> Aliens, Crystallans, Drakon, Phantom and the Corruption can train a tiny flying scout at their main base. It's fast, cheap and quick to build but dies easily: send it to find rival clans. Phantom and Crystallans can research <b>Cloaking</b> at their laboratory so their scouts stay hidden unless an enemy is right next to them.</p>
+    <p><b>Scouts:</b> Aliens, Crystallans, Drakon, Phantom and the Corruption can train a tiny flying scout at their main base. It's fast, cheap and quick to build but dies easily: send it to find rival clans. Scouts can't shoot until you research <b>Scout Weapons</b> at your main base (it takes four times as long as building a scout). Phantom and Crystallans can research <b>Cloaking</b> at their laboratory so their scouts stay hidden unless an enemy is right next to them.</p>
     <p><b>Death Spores (Zyrak Swarm):</b> research it at the <b>Hive Core</b>. When a Zyrak unit dies it bursts into a short spore cloud: enemies inside are stunned, and Zyrak inside can't be targeted, so the rest can escape. More deaths in the same place make the cloud bigger and last longer.</p>
     <p><b>Battleships:</b> Humans, Robots and the Ecliptic can upgrade their air building (select it, tap <b>Battleship Upgrade</b>). The refit takes four times as long as building a flyer and the building builds nothing meanwhile, but afterwards it can also build a huge capital ship: the Battlecruiser, Iron Dreadnought or Sun Dreadnought.</p>
     <p><b>Repair units:</b> with workers selected, tap one of your damaged units. The workers follow it and patch it up, twice as fast as training a new one. A full repair costs the same as training the unit, paid as its health comes back.</p>
@@ -1190,8 +1190,12 @@ function canTrain(b, utype) {
 // One-off technologies researched at a building (paid up front, run alongside production).
 const TECHS = {
   cloak: {name: 'Cloaking', g: '◌', at: 'lab', races: ['phantom', 'crystal'], cost: [100, 100], time: 45, desc: 'Scouts are permanently cloaked: enemies only see them up close or right after they fire.'},
+  scoutgun: {name: 'Scout Weapons', g: '✦', at: 'hq', races: ['alien', 'crystal', 'drakon', 'phantom', 'corrupt'], cost: [75, 50], time: r => RACES[r].units.sc.time * 4, desc: 'Scouts can now fire their weapons when you order them to attack.'},
   spore: {name: 'Death Spores', g: '☁', at: 'hq', races: ['alien'], cost: [150, 100], time: 60, desc: 'Dying Zyrak burst into a spore cloud that stuns enemies and hides your units inside. Clouds from several deaths merge into a bigger, longer cloud.'},
 };
+const techTime = (k, race) => typeof TECHS[k].time === 'function' ? TECHS[k].time(race) : TECHS[k].time;
+// scouts can't shoot until their civilization researches Scout Weapons
+const armed = u => !US(u).scout || hasTech(u.owner, 'scoutgun');
 const hasTech = (o, k) => { const p = G.players[o]; return !!(p && p.tech && p.tech[k]); };
 const techsAt = b => Object.keys(TECHS).filter(k => TECHS[k].at === b.type && TECHS[k].races.includes(b.race));
 const techBusy = (o, k) => G.ents.some(e => e.k === 'b' && !e.dead && e.owner === o && e.tres && e.tres.k === k);
@@ -1203,7 +1207,7 @@ function startTech(b, k) {
   if (p.min < T0.cost[0]) return 'Not enough minerals';
   if (p.en < T0.cost[1]) return 'Not enough energy';
   p.min -= T0.cost[0]; p.en -= T0.cost[1];
-  b.tres = {k, t: 0, time: T0.time};
+  b.tres = {k, t: 0, time: techTime(k, b.race)};
   return '';
 }
 const cloaky = u => { const st = US(u); return !!(st.cloak || (st.scout && hasTech(u.owner, 'cloak'))); };
@@ -1353,6 +1357,7 @@ function unitSpeed(u, st) {
   return st.speed * m;
 }
 function engage(u, tgt, st, dt) {
+  if (!armed(u)) return;
   const d = edgeDist(u.x, u.y, tgt) - u.r;
   const a = Math.atan2(tgt.y - u.y, tgt.x - u.x);
   if (d <= st.range) {
@@ -1418,7 +1423,7 @@ function updateUnit(u, dt) {
     case 'hold': {
       let t = o.tid && get(o.tid);
       if (t && (t.sub || t.ghost || edgeDist(u.x, u.y, t) - u.r > st.range)) t = null;
-      if (!t && u.scanT <= 0 && !st.scout) { u.scanT = 0.3; t = findTarget(u, st.range, st, true); o.tid = t ? t.id : 0; }
+      if (!t && u.scanT <= 0 && armed(u)) { u.scanT = 0.3; t = findTarget(u, st.range, st, true); o.tid = t ? t.id : 0; }
       if (t) { const a = Math.atan2(t.y - u.y, t.x - u.x); u.aim = angLerp(u.aim, a, dt * 12); u.ang = angLerp(u.ang, a, dt * 8); if (u.cd <= 0) { fire(u, t, st); u.cd = st.cd; } }
       break;
     }
@@ -1431,7 +1436,7 @@ function updateUnit(u, dt) {
     case 'amove': case 'patrol': {
       let t = o.tid && get(o.tid);
       if (t && (t.sub || t.ghost || edgeDist(u.x, u.y, t) > st.sight * T * 1.4 || (t.fly && !st.hitsAir))) t = null;
-      if (!t && u.scanT <= 0) { u.scanT = 0.4; t = findTarget(u, st.sight * T, st); if (t) o.tid = t.id; else if (o.tid) { o.tid = 0; setPath(u, o.x, o.y); } }
+      if (!t && u.scanT <= 0 && armed(u)) { u.scanT = 0.4; t = findTarget(u, st.sight * T, st); if (t) o.tid = t.id; else if (o.tid) { o.tid = 0; setPath(u, o.x, o.y); } }
       if (t) { engage(u, t, st, dt); o.lost = 1; }
       else {
         if (o.lost) { o.lost = 0; setPath(u, o.x, o.y); }
@@ -1445,6 +1450,7 @@ function updateUnit(u, dt) {
     }
     case 'attack': {
       const t = get(o.id);
+      if (!armed(u)) { if (t && u.owner === 0 && G.time - (G.scoutMsgT || -99) > 8) { G.scoutMsgT = G.time; toast('Scouts can\'t fire yet: research Scout Weapons at your ' + RACES[u.race].bn.hq, 'bad'); } u.o = t ? {t: 'move', x: t.x, y: t.y} : {t: 'idle'}; if (t) setPath(u, t.x, t.y); break; }
       if (!t || t.sub || (t.ghost && t.owner !== u.owner) || (t.fly && !st.hitsAir) || (u.owner === 0 && t.k === 'u' && !isVisible(t) && edgeDist(u.x, u.y, t) > st.range + 40)) { u.o = {t: 'idle'}; u.path = null; break; }
       if (o.auto && dist(u.x, u.y, o.hx, o.hy) > st.sight * T * 1.8) { u.o = {t: 'move', x: o.hx, y: o.hy}; setPath(u, o.hx, o.hy); break; }
       engage(u, t, st, dt);
@@ -3878,7 +3884,7 @@ function renderPanel() {
       if (!b.ug) for (const k of trainsOf(b)) { const u = RACES[b.race].units[k], why = canTrain(b, k), n = b.q.filter(q => q.u === k).length; grid += btn('q:' + k, u.name, {img: icon(b.race, 'u', k), cost: costStr(u.cost), dis: !!why, q: n ? '×' + n : ''}); }
       if (st.trains) grid += btn('auto', b.auto ? 'Auto: On' : 'Auto Queue', {g: '♻', cls: b.auto ? (b.auto.paused ? 'red' : 'grn') : ''}) + btn('rally', 'Rally', {g: '⚑'});
       if (b.type === 'hq') grid += btn('build', 'Build', {g: '🏗'});
-      for (const k of techsAt(b)) { const T0 = TECHS[k], has = hasTech(0, k), busy = b.tres && b.tres.k === k; grid += btn('tr:' + k, T0.name, {g: T0.g, cost: has ? 'Researched' : busy ? 'Researching' : costStr(T0.cost) + ' · ' + T0.time + 's', dis: has || !!b.tres || techBusy(0, k) || p.min < T0.cost[0] || p.en < T0.cost[1], cls: !has && !b.tres ? 'hot' : ''}); }
+      for (const k of techsAt(b)) { const T0 = TECHS[k], has = hasTech(0, k), busy = b.tres && b.tres.k === k; grid += btn('tr:' + k, T0.name, {g: T0.g, cost: has ? 'Researched' : busy ? 'Researching' : costStr(T0.cost) + ' · ' + Math.round(techTime(k, b.race)) + 's', dis: has || !!b.tres || techBusy(0, k) || p.min < T0.cost[0] || p.en < T0.cost[1], cls: !has && !b.tres ? 'hot' : ''}); }
       if (st.lab) for (const k of ['w', 'a']) {
         const nx = resNext(0, k), maxed = nx > 3, n = (b.res && b.res.k === k ? 1 : 0) + (b.rq || []).filter(x => x === k).length;
         grid += btn('r:' + k, (k === 'w' ? 'Weapons' : 'Armor') + (upLv(0, k) >= 3 ? ' MAX' : maxed ? '' : ' ' + nx), {g: k === 'w' ? '⚔' : '⛨', cost: maxed ? (upLv(0, k) >= 3 ? 'Level 3' : 'All queued') : costStr(upCost(nx)), dis: maxed, q: n ? '×' + n : ''});
@@ -4079,7 +4085,7 @@ function act(a) {
       break;
     }
     case 'q': { const b = selEnts()[0]; if (b) { const why = enqueue(b, arg); if (why) toast(why, 'bad'); } break; }
-    case 'tr': { const b = selEnts()[0]; if (b) { const why = startTech(b, arg); if (why) toast(why, 'bad'); else toast('Researching ' + TECHS[arg].name + ' (' + TECHS[arg].time + 's)'); uiDirty(); } break; }
+    case 'tr': { const b = selEnts()[0]; if (b) { const why = startTech(b, arg); if (why) toast(why, 'bad'); else toast('Researching ' + TECHS[arg].name + ' (' + Math.round(techTime(arg, b.race)) + 's)'); uiDirty(); } break; }
     case 'ug': { const b = selEnts()[0]; if (b) { const why = startShipUp(b); if (why) toast(why, 'bad'); else toast(BS(b).name + ' refitting for ' + R.units.u6.name + 's. No units are built until it finishes (' + Math.round(b.ug.time) + 's).'); uiDirty(); } break; }
     case 'cug': { const b = selEnts()[0]; if (b && b.ug) { const c = shipUpCost(); p.min += c[0]; p.en += c[1]; b.ug = null; toast('Upgrade cancelled'); uiDirty(); } break; }
     case 'cq': { const b = selEnts()[0]; if (b) cancelQueue(b, +arg); break; }
