@@ -201,6 +201,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .slot .sx.arm{background:rgba(255,60,60,.3);color:#fff;font-size:11px}
 .ssub{text-align:center;font-size:12px;color:var(--dim);letter-spacing:1px;margin:2px 0 4px}
 .ov>.ovbox,.ov>.mbox{margin:auto}
+#sndAsk{background:rgba(1,3,8,.78);z-index:25}
+.snd.on{border-color:#5dff8a;background:linear-gradient(#14502c,#0a2a18);color:#d8ffe4}
+.snd.off{border-color:#634;background:linear-gradient(#2a1418,#160a0c);color:#c99}
+.askNo{display:flex;gap:8px;align-items:center;justify-content:center;font-size:12px;color:var(--dim);margin-top:8px}
+.askNo input{width:18px;height:18px}
 .big{font-size:38px;font-weight:900;text-align:center;letter-spacing:4px}
 .stats{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:14px;margin:10px 0}
 </style>
@@ -274,8 +279,20 @@ button{font:inherit;color:inherit;cursor:pointer}
     <button class="mbtn alt" id="pSound">Sound: On</button>
     <button class="mbtn alt" id="pMusic">Music: On</button>
     <button class="mbtn alt" id="pRings">Team rings: Auto</button>
+    <button class="mbtn alt" id="pAsk">Ask about sound at start: On</button>
     <button class="mbtn alt" id="pHelp">How to Play</button>
     <button class="mbtn alt" id="pQuit" style="border-color:rgba(255,90,90,.6)">Quit to Main Menu</button>
+  </div>
+</div>
+
+<div id="sndAsk" class="ov hidden">
+  <div class="ovbox">
+    <div class="big" style="font-size:26px">SOUND</div>
+    <div style="text-align:center;color:var(--dim);font-size:13px;margin:4px 0 6px">Play with sound effects and music?</div>
+    <button class="mbtn alt snd" id="aSound">🔊 Sound effects: On</button>
+    <button class="mbtn alt snd" id="aMusic">♪ Music: On</button>
+    <button class="mbtn go" id="aGo">Start Game</button>
+    <label class="askNo"><input type="checkbox" id="aNoAsk"> Don't ask me again (change it any time in the pause menu)</label>
   </div>
 </div>
 
@@ -4886,7 +4903,20 @@ $('raceCards').addEventListener('click', e => { const b = e.target.closest('[dat
 document.querySelectorAll('.seg').forEach(s => s.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = s.dataset.k; if (b.disabled) return; SETUP[k] = k === 'enemies' || k === 'level' ? +b.dataset.v : b.dataset.v; buildSetup(); }));
 $('mNew').addEventListener('click', () => { audioUnlock(); $('mMain').classList.add('hidden'); $('mSetup').classList.remove('hidden'); buildSetup(); });
 $('mBack').addEventListener('click', () => { $('mSetup').classList.add('hidden'); $('mMain').classList.remove('hidden'); });
-$('mStart').addEventListener('click', () => { audioUnlock(); localStorage.setItem('sw_setup', JSON.stringify(SETUP)); newGame(SETUP); sfx('build'); });
+$('mStart').addEventListener('click', () => { audioUnlock(); localStorage.setItem('sw_setup', JSON.stringify(SETUP)); askSound(() => { newGame(SETUP); sfx('build'); }); });
+// before a new game: ask whether to play with sound effects and music (unless the player said not to ask again)
+let SNDASK = null;
+function askSound(go) {
+  if (PREF.noAsk) { go(); return; }
+  SNDASK = go; $('aNoAsk').checked = false; refreshSndAsk(); $('sndAsk').classList.remove('hidden');
+}
+function refreshSndAsk() {
+  $('aSound').textContent = '🔊 Sound effects: ' + (PREF.sound ? 'On' : 'Off'); $('aSound').className = 'mbtn alt snd ' + (PREF.sound ? 'on' : 'off');
+  $('aMusic').textContent = '♪ Music: ' + (PREF.music ? 'On' : 'Off'); $('aMusic').className = 'mbtn alt snd ' + (PREF.music ? 'on' : 'off');
+}
+$('aSound').addEventListener('click', () => { PREF.sound = !PREF.sound; savePrefs(); refreshSndAsk(); refreshMusicBtn(); sfx('click'); });
+$('aMusic').addEventListener('click', () => { PREF.music = !PREF.music; savePrefs(); refreshSndAsk(); refreshMusicBtn(); audioUnlock(); });
+$('aGo').addEventListener('click', () => { if ($('aNoAsk').checked) { PREF.noAsk = true; savePrefs(); } $('sndAsk').classList.add('hidden'); const g = SNDASK; SNDASK = null; audioUnlock(); if (g) g(); });
 $('mContinue').addEventListener('click', () => { audioUnlock(); loadGame(); });
 $('mHelp').addEventListener('click', () => $('helpOv').classList.remove('hidden'));
 $('hClose').addEventListener('click', () => $('helpOv').classList.add('hidden'));
@@ -4930,6 +4960,7 @@ $('sBack').addEventListener('click', () => { $('slots').classList.add('hidden');
 function refreshMenuSaves() { const any = hasSave(); $('mContinue').classList.toggle('hidden', !any); $('mLoad').classList.toggle('hidden', !any); }
 $('pLayout').addEventListener('click', () => { const ks = ['auto', 'portrait', 'landscape']; PREF.layout = ks[(ks.indexOf(PREF.layout) + 1) % 3]; savePrefs(); applyLayout(); refreshPauseLabels(); uiDirty(); });
 $('pSound').addEventListener('click', () => { PREF.sound = !PREF.sound; savePrefs(); refreshPauseLabels(); });
+$('pAsk').addEventListener('click', () => { PREF.noAsk = !PREF.noAsk; savePrefs(); refreshPauseLabels(); });
 $('pRings').addEventListener('click', () => { const ks = ['auto', 'always', 'off']; PREF.rings = ks[(ks.indexOf(PREF.rings) + 1) % 3]; savePrefs(); refreshPauseLabels(); });
 $('pMusic').addEventListener('click', () => { PREF.music = !PREF.music; savePrefs(); refreshPauseLabels(); audioUnlock(); });
 $('mMusic').addEventListener('click', e => { e.stopPropagation(); PREF.music = !PREF.music; savePrefs(); audioUnlock(); refreshMusicBtn(); });
@@ -4940,7 +4971,7 @@ $('pQuit').addEventListener('click', () => { saveGame(true); G = null; showMenu(
 $('oNext').addEventListener('click', () => { const set = Object.assign({}, G.set, {level: G.set.level + 1}); SETUP.level = set.level; localStorage.setItem('sw_setup', JSON.stringify(SETUP)); G = null; newGame(set); sfx('build'); });
 $('oNew').addEventListener('click', () => { G = null; showMenu(); $('mMain').classList.add('hidden'); $('mSetup').classList.remove('hidden'); buildSetup(); });
 $('oMenu').addEventListener('click', () => { G = null; showMenu(); });
-function refreshPauseLabels() { $('pLayout').textContent = 'Layout: ' + PREF.layout[0].toUpperCase() + PREF.layout.slice(1); $('pSound').textContent = 'Sound: ' + (PREF.sound ? 'On' : 'Off'); $('pMusic').textContent = 'Music: ' + (PREF.music ? 'On' : 'Off'); $('pRings').textContent = 'Team rings: ' + {auto: 'Auto (same clans)', always: 'Always', off: 'Off'}[PREF.rings]; $('pLoad').classList.toggle('dis', !hasSave()); }
+function refreshPauseLabels() { $('pLayout').textContent = 'Layout: ' + PREF.layout[0].toUpperCase() + PREF.layout.slice(1); $('pSound').textContent = 'Sound: ' + (PREF.sound ? 'On' : 'Off'); $('pMusic').textContent = 'Music: ' + (PREF.music ? 'On' : 'Off'); $('pAsk').textContent = 'Ask about sound at start: ' + (PREF.noAsk ? 'Off' : 'On'); $('pRings').textContent = 'Team rings: ' + {auto: 'Auto (same clans)', always: 'Always', off: 'Off'}[PREF.rings]; $('pLoad').classList.toggle('dis', !hasSave()); }
 function showMenu() {
   $('pause').classList.add('hidden'); $('over').classList.add('hidden'); $('menu').classList.remove('hidden');
   $('mMain').classList.remove('hidden'); $('mSetup').classList.add('hidden');
