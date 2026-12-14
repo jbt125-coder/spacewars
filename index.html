@@ -327,6 +327,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <p><b>Team rings:</b> when two clans on the map are the same civilization, every unit gets a colored ring on the ground and every building a colored border in its clan's color (yours is cyan), so you can tell friend from foe. Change it in the pause menu: Auto, Always or Off.</p>
     <p><b>Scouts:</b> Aliens, Crystallans, Drakon, Phantom and the Corruption can train a tiny flying scout at their main base. It's fast, cheap and quick to build but dies easily: send it to find rival clans. Scouts can't shoot until you research <b>Scout Weapons</b> at your main base (it takes four times as long as building a scout). Phantom and Crystallans can research <b>Cloaking</b> at their laboratory so their scouts stay hidden unless an enemy is right next to them.</p>
     <p><b>Death Spores (Zyrak Swarm):</b> research it at the <b>Hive Core</b>. When a Zyrak unit dies it bursts into a short spore cloud: enemies inside are stunned, and Zyrak inside can't be targeted, so the rest can escape. More deaths in the same place make the cloud bigger and last longer.</p>
+    <p><b>Mom Bot:</b> once you have Weapons 3 and Armor 3, research <b>Mom Bot Protocol</b> at the laboratory, then build her at your main base (1000 minerals, 1000 energy). Every clan has its own: Mom Bot, Brood Mother, Matriarch Unit, Prism Matron, Nest Mother, Shade Matron, Sun Mother, Mother Host. She mines, builds a power/population building by herself when you are about to hit the population cap, and repairs damaged flyers for free when you select them and tap <b>Repair at Base</b>. Only one per game. If she dies, your army goes berserk for 15 seconds.</p>
     <p><b>Battleships:</b> Humans, Robots and the Ecliptic can upgrade their air building (select it, tap <b>Battleship Upgrade</b>). The refit takes four times as long as building a flyer and the building builds nothing meanwhile, but afterwards it can also build a huge capital ship: the Battlecruiser, Iron Dreadnought or Sun Dreadnought.</p>
     <p><b>Repair units:</b> with workers selected, tap one of your damaged units. The workers follow it and patch it up, twice as fast as training a new one. A full repair costs the same as training the unit, paid as its health comes back.</p>
     <p><b>Desert World:</b> build on rock plateaus; open dunes can't hold structures. <b>Sand dragons</b> burrow under the dunes and hunt ground units on the sand. Watch for the red warning ring and run! Flyers and units on rock are safe. A surfaced dragon can be killed for a big mineral bounty.</p>
@@ -561,6 +562,7 @@ RACES.wild = {
   col: {a: '#b08a5a', b: '#6e5032', m: '#d8b07a', m2: '#4a3220', l: '#ff8a2a'},
   units: {dragon: {name: 'Sand Dragon', hp: 2600, armor: 3, dmg: 45, range: 40, cd: 1.3, speed: 75, sight: 8, cost: [0, 0], time: 1, sup: 0, r: 22, proj: 'melee', desc: 'Colossal burrowing predator. Hunts ground units on open dunes.'}}
 };
+const MOM_NAME = {human: 'Mom Bot', alien: 'Brood Mother', robot: 'Matriarch Unit', crystal: 'Prism Matron', drakon: 'Nest Mother', phantom: 'Shade Matron', ecliptic: 'Sun Mother', corrupt: 'Mother Host'};
 // Merge building templates with race specifics
 for (const rk in RACES) {
   const R = RACES[rk]; R.b = {};
@@ -576,6 +578,9 @@ for (const rk in RACES) {
   if (rk === 'crystal') { R.b.power.energy *= 1.5; R.b.power.desc = '+8 population and +1.65 energy per second.'; }
   if (R.creep) { R.b.turret.desc = 'Defensive spire. Spreads infection far around it.'; R.b.hq.desc += ' Spreads infection.'; }
   R.units.u4.req = 'lab';
+  // the Mom Bot: one special late-game worker per game, unlocked by research after Weapons 3 and Armor 3
+  R.units.mom = {name: MOM_NAME[rk], hp: 650, armor: 3, dmg: 8, range: 14, cd: 1.0, speed: 76, sight: 10, cost: [1000, 1000], time: 60, sup: 2, r: 13, proj: 'melee', worker: 1, mom: 1,
+    desc: 'Special worker: mines, builds a ' + R.bn.power + ' by herself whenever you are near the population cap, and repairs flyers sent home. Only one per game. If she dies, your army goes berserk for 15 seconds.'};
   for (const k in R.units) R.units[k].key = k;
 }
 const US = e => RACES[e.race].units[e.type];
@@ -1044,6 +1049,7 @@ function formationOffsets(n) {
   return out;
 }
 function orderUnits(units, type, x, y, ent) {
+  if (type !== 'move' || units.length > 1 || !units[0] || !units[0].repHome) for (const u of units) u.repHome = 0;
   if (!units.length) return;
   const offs = formationOffsets(units.length);
   // sort by distance so nearest units take the central slots
@@ -1200,6 +1206,7 @@ function canTrain(b, utype) {
   if (!b.built) return 'Still under construction';
   if (st.req && !hasBuilt(b.owner, st.req)) return 'Requires ' + RACES[b.race].bn[st.req];
   if (st.ship && !b.bship) return 'Needs the Battleship upgrade';
+  if (st.mom && p.momBuilt) return p.momBuilt === 2 ? st.name + ' was lost' : 'Only one ' + st.name + ' per game';
   if (b.ug) return 'Upgrading: production halted';
   if (b.q.length >= QMAX) return 'Queue is full (' + QMAX + ' max)';
   if (p.min < st.cost[0]) return 'Not enough minerals';
@@ -1210,6 +1217,8 @@ function canTrain(b, utype) {
 const TECHS = {
   cloak: {name: 'Cloaking', g: '◌', at: 'lab', races: ['phantom', 'crystal'], cost: [100, 100], time: 45, desc: 'Scouts are permanently cloaked: enemies only see them up close or right after they fire.'},
   scoutgun: {name: 'Scout Weapons', g: '✦', at: 'hq', races: ['alien', 'crystal', 'drakon', 'phantom', 'corrupt'], cost: [75, 50], time: r => RACES[r].units.sc.time * 4, desc: 'Scouts can now fire their weapons when you order them to attack.'},
+  mom: {name: 'Mom Bot Protocol', g: '♥', at: 'lab', races: ['human', 'alien', 'robot', 'crystal', 'drakon', 'phantom', 'ecliptic', 'corrupt'], cost: [300, 300], time: 90,
+    req: o => upLv(o, 'w') >= 3 && upLv(o, 'a') >= 3, reqTxt: 'Needs Weapons 3 + Armor 3', desc: 'You can now build one Mom Bot at your main base (1000 minerals, 1000 energy).'},
   spore: {name: 'Death Spores', g: '☁', at: 'hq', races: ['alien'], cost: [150, 100], time: 60, desc: 'Dying Zyrak burst into a spore cloud that stuns enemies and hides your units inside. Clouds from several deaths merge into a bigger, longer cloud.'},
 };
 const techTime = (k, race) => typeof TECHS[k].time === 'function' ? TECHS[k].time(race) : TECHS[k].time;
@@ -1223,6 +1232,7 @@ function startTech(b, k) {
   if (!b.built) return 'Still under construction';
   if (hasTech(b.owner, k)) return 'Already researched';
   if (b.tres || techBusy(b.owner, k)) return 'Already researching';
+  if (T0.req && !T0.req(b.owner)) return T0.reqTxt;
   if (p.min < T0.cost[0]) return 'Not enough minerals';
   if (p.en < T0.cost[1]) return 'Not enough energy';
   p.min -= T0.cost[0]; p.en -= T0.cost[1];
@@ -1234,7 +1244,7 @@ const cloaky = u => { const st = US(u); return !!(st.cloak || (st.scout && hasTe
 // then it can also build that civilization's battleship (unit u6).
 const shipUpCost = () => [200, 150];
 const canShipUp = b => b.type === 'air' && !!RACES[b.race].units.u6 && !b.bship;
-const trainsOf = b => (BS(b).trains || []).concat(b.bship && RACES[b.race].units.u6 ? ['u6'] : [], b.type === 'hq' && RACES[b.race].units.sc ? ['sc'] : []);
+const trainsOf = b => (BS(b).trains || []).concat(b.bship && RACES[b.race].units.u6 ? ['u6'] : [], b.type === 'hq' && RACES[b.race].units.sc ? ['sc'] : [], b.type === 'hq' && hasTech(b.owner, 'mom') ? ['mom'] : []);
 function startShipUp(b) {
   const p = G.players[b.owner], c = shipUpCost();
   if (!b.built) return 'Still under construction';
@@ -1251,6 +1261,7 @@ function enqueue(b, utype) {
   const p = G.players[b.owner], st = RACES[b.race].units[utype];
   p.min -= st.cost[0]; p.en -= st.cost[1];
   b.q.push({u: utype, t: 0});
+  if (st.mom) p.momBuilt = 1;
   if (b.owner === 0) { b.lastU = utype; if (b.auto && b.auto.on && !b.auto.tpl.includes(utype)) b.auto.tpl.push(utype); }
   return '';
 }
@@ -1272,6 +1283,7 @@ function cancelQueue(b, idx) {
   const p = G.players[b.owner], st = RACES[b.race].units[it.u];
   p.min += st.cost[0]; p.en += st.cost[1];
   b.q.splice(idx, 1);
+  if (st.mom) p.momBuilt = 0;
 }
 function spawnPoint(b, tx, ty) {
   let best = null, bd = 1e9;
@@ -1336,6 +1348,7 @@ function update(dt) {
     G.slowT = 1;
     G.resLoad = {};
     for (const e of G.ents) if (e.k === 'u' && !e.dead && e.o.t === 'mine' && e.o.rid) G.resLoad[e.o.rid] = (G.resLoad[e.o.rid] || 0) + 1;
+    for (const q of G.players) if (q.momBuilt === 1 && q.alive) momTick(q);
     if (G.demo) demoTick(); else { checkObjectives(); checkEnd(); dragonRespawn(); autoQueueTick(1); } staffSites(0); updateCreep(1); if (FOREST) updateShrines();
   }
   for (const p of G.players) if (p.ai && p.alive) { p.ai.t -= dt; if (p.ai.t <= 0) { p.ai.t = aiD().tick; aiTick(p); } }
@@ -1586,11 +1599,11 @@ function repairStep(u, dt, spd) {
   };
   if (!t || t.dead || t.k !== 'u' || t.owner !== u.owner) return done('');
   const ts = US(t);
-  if (t.hp >= ts.hp) return done(ts.name + ' repaired');
+  if (t.hp >= ts.hp) { t.repHome = 0; return done(ts.name + ' repaired'); }
   if (dist(u.x, u.y, t.x, t.y) <= u.r + t.r + 20) {
     u.path = null; u.ang = angLerp(u.ang, Math.atan2(t.y - u.y, t.x - u.x), dt * 8); u.anim += dt * 25;
-    const heal = Math.min(ts.hp - t.hp, ts.hp * dt / (ts.time / 2)), f = heal / ts.hp;
-    const cm = ts.cost[0] * f, ce = ts.cost[1] * f;
+    const heal = Math.min(ts.hp - t.hp, ts.hp * dt / (ts.time / (u.o.free ? 4 : 2))), f = heal / ts.hp;
+    const cm = u.o.free ? 0 : ts.cost[0] * f, ce = u.o.free ? 0 : ts.cost[1] * f;
     if (p.min < cm || p.en < ce) return done('Not enough ' + (p.min < cm ? 'minerals' : 'energy') + ' to keep repairing');
     p.min -= cm; p.en -= ce; t.hp += heal;
     if (Math.random() < dt * 6 && inView(t.x, t.y)) spark(t.x + rnd(-8, 8), t.y + rnd(-8, 8) - (t.fly ? 10 : 0), '#ffd25a', 2);
@@ -1602,6 +1615,38 @@ function repairStep(u, dt, spd) {
     u.o.lx = t.x; u.o.ly = t.y; setPath(u, t.x, t.y);
   }
   moveStep(u, dt, spd);
+}
+/* ---- Mom Bot ---- */
+const momOf = o => G.ents.find(e => e.k === 'u' && !e.dead && e.owner === o && e.type === 'mom') || null;
+function momDown(m) {
+  const p = G.players[m.owner]; p.momBuilt = 2;
+  for (const e of G.ents) if (e.k === 'u' && !e.dead && e.owner === m.owner && !US(e).worker) { e.buffT = 15; e.buffK = 'rage'; }
+  G.rings.push({x: m.x, y: m.y, r: 0, max: 400, c: '#ff4a6a', t: 1});
+  if (m.owner === 0) { toast(US(m).name + ' has fallen! Your army goes berserk for 15 seconds!', 'bad'); sfx('alarm'); }
+}
+// every second: build power when the population is nearly capped, and fix flyers sent home
+function momTick(p) {
+  const m = momOf(p.id); if (!m) return;
+  const st = US(m);
+  if (m.o.t === 'repair' || m.o.t === 'build') return;
+  const hurt = G.ents.filter(e => e.k === 'u' && !e.dead && e.owner === p.id && e.repHome && e.hp < US(e).hp);
+  if (hurt.length) { hurt.sort((a, b) => dist(a.x, a.y, m.x, m.y) - dist(b.x, b.y, m.x, m.y)); m.o = {t: 'repair', tid: hurt[0].id, free: 1, tries: 0}; m.path = null; return; }
+  const R = RACES[p.race], pw = R.b.power, building = G.ents.some(e => e.k === 'b' && !e.dead && e.owner === p.id && e.type === 'power' && !e.built);
+  if (p.cap < 200 && p.cap - p.sup <= 3 && !building && p.min >= pw.cost[0] && p.en >= pw.cost[1] && G.time > (m.momT || 0)) {
+    m.momT = G.time + 6;
+    const hq = G.ents.find(e => e.k === 'b' && !e.dead && e.owner === p.id && e.type === 'hq') || m;
+    if (aiBuild(p, 'power', hq, [m]) && p.id === 0) toast(st.name + ' is building a ' + pw.name + ' for more population', 'good');
+  }
+}
+// "Repair at Base": damaged flyers head home and wait for the Mom Bot
+function sendHomeForRepair(us) {
+  const m = momOf(0), R = RACES[G.players[0].race];
+  if (!m) { toast(G.players[0].momBuilt === 2 ? 'Your ' + R.units.mom.name + ' is gone: no one to repair at home' : 'Build a ' + R.units.mom.name + ' to repair ships at home', 'bad'); return; }
+  const fl = us.filter(u => u.fly && u.hp < US(u).hp);
+  if (!fl.length) { toast('No damaged flyers selected', 'bad'); return; }
+  const hq = G.ents.find(e => e.k === 'b' && !e.dead && e.owner === 0 && e.type === 'hq'), hx = hq ? hq.x : m.x, hy = hq ? hq.y : m.y;
+  fl.forEach((u, i) => { u.repHome = 1; const a = i * 1.3; orderUnits([u], 'move', hx + Math.cos(a) * 70, hy + Math.sin(a) * 70); });
+  toast(fl.length + ' flyer' + (fl.length > 1 ? 's' : '') + ' returning home for repairs', 'good'); sfx('ack');
 }
 function completeBuilding(b) {
   b.built = 1; b.prog = 1;
@@ -1815,6 +1860,7 @@ function kill(e, by) {
     if (by === 0) G.stats.kills++;
     if (e.owner === 0) G.stats.lost++;
     if (e.race === 'alien' && !e.temp && hasTech(e.owner, 'spore')) sporeBurst(e);
+    if (US(e).mom) momDown(e);
     // Assimilation: enemy troops that fall near the Corruption rise again on its side
     if (!e.fly && !e.temp && e.race !== 'wild' && !US(e).worker) for (const cp of G.players) {
       if (cp.id === e.owner || !cp.alive || !cp.assim || cp.assim.until < G.time || dist(e.x, e.y, cp.assim.x, cp.assim.y) > 380) continue;
@@ -1985,7 +2031,7 @@ function aiTick(p) {
     if (best) aiBuild(p, 'depot', {x: (best.tx + .5) * T, y: (best.ty + .5) * T}, workers, true);
   }
   // one-off technologies (cloaking, death spores) once the economy can afford them
-  for (const b of mine) if (b.k === 'b' && b.built && !b.tres && p.min > 450 && p.en > 250 && G.time > 400 && Math.random() < 0.1) { const k = techsAt(b).find(k => !hasTech(p.id, k) && !techBusy(p.id, k)); if (k) startTech(b, k); }
+  for (const b of mine) if (b.k === 'b' && b.built && !b.tres && p.min > 450 && p.en > 250 && G.time > 400 && Math.random() < 0.1) { const k = techsAt(b).find(k => k !== 'mom' && !hasTech(p.id, k) && !techBusy(p.id, k)); if (k) startTech(b, k); }
   // battleship refit once the economy can afford it
   for (const b of mine) if (b.k === 'b' && b.built && canShipUp(b) && !b.ug && b.q.length <= 1 && p.min > 550 && p.en > 300 && G.time > 600 && Math.random() < 0.15) startShipUp(b);
   // army production
@@ -2810,6 +2856,13 @@ function drawUnitShape(c, race, type, team, tm, an, aim, carry) {
   if (race === 'wild') { drawDragonHead(c, 20, 0.8, tm); return; }
   if (type === 'u6') { drawBattleship(c, race, team, tm, aim, RACES[race].col); return; }
   if (type === 'sc') { drawScout(c, race, team, tm, RACES[race].col); return; }
+  if (type === 'mom') {
+    glow(c, 0, 0, 22, '#ff7ab0', 0.35 + 0.15 * Math.sin(tm * 3));
+    c.save(); c.scale(1.55, 1.55); drawUnitShape(c, race, 'worker', team, tm, an, aim, carry); c.restore();
+    c.save(); c.rotate(Math.PI / 2); c.translate(0, -16 - Math.sin(tm * 3) * 1.5); c.fillStyle = '#ff5a9a'; c.strokeStyle = '#fff'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(0, 3); c.bezierCurveTo(-6, -2, -3, -7, 0, -4); c.bezierCurveTo(3, -7, 6, -2, 0, 3); c.fill(); c.stroke(); c.restore();
+    return;
+  }
   if (DRAWU[race]) { DRAWU[race](c, type, team, tm, an, aim, carry, RACES[race].col); return; }
   const C = RACES[race].col, ph = an * 0.35;
   if (race === 'human') {
@@ -3912,7 +3965,7 @@ function renderPanel() {
       if (!b.ug) for (const k of trainsOf(b)) { const u = RACES[b.race].units[k], why = canTrain(b, k), n = b.q.filter(q => q.u === k).length; grid += btn('q:' + k, u.name, {img: icon(b.race, 'u', k), cost: costStr(u.cost), dis: !!why, q: n ? '×' + n : ''}); }
       if (st.trains) grid += btn('auto', b.auto ? 'Auto: On' : 'Auto Queue', {g: '♻', cls: b.auto ? (b.auto.paused ? 'red' : 'grn') : ''}) + btn('rally', 'Rally', {g: '⚑'});
       if (b.type === 'hq') grid += btn('build', 'Build', {g: '🏗'});
-      for (const k of techsAt(b)) { const T0 = TECHS[k], has = hasTech(0, k), busy = b.tres && b.tres.k === k; grid += btn('tr:' + k, T0.name, {g: T0.g, cost: has ? 'Researched' : busy ? 'Researching' : costStr(T0.cost) + ' · ' + Math.round(techTime(k, b.race)) + 's', dis: has || !!b.tres || techBusy(0, k) || p.min < T0.cost[0] || p.en < T0.cost[1], cls: !has && !b.tres ? 'hot' : ''}); }
+      for (const k of techsAt(b)) { const T0 = TECHS[k], has = hasTech(0, k), busy = b.tres && b.tres.k === k, lock = T0.req && !T0.req(0); grid += btn('tr:' + k, T0.name, {g: T0.g, cost: has ? 'Researched' : busy ? 'Researching' : lock ? T0.reqTxt : costStr(T0.cost) + ' · ' + Math.round(techTime(k, b.race)) + 's', dis: has || lock || !!b.tres || techBusy(0, k) || p.min < T0.cost[0] || p.en < T0.cost[1], cls: !has && !b.tres && !lock ? 'hot' : ''}); }
       if (st.lab) for (const k of ['w', 'a']) {
         const nx = resNext(0, k), maxed = nx > 3, n = (b.res && b.res.k === k ? 1 : 0) + (b.rq || []).filter(x => x === k).length;
         grid += btn('r:' + k, (k === 'w' ? 'Weapons' : 'Armor') + (upLv(0, k) >= 3 ? ' MAX' : maxed ? '' : ' ' + nx), {g: k === 'w' ? '⚔' : '⛨', cost: maxed ? (upLv(0, k) >= 3 ? 'Level 3' : 'All queued') : costStr(upCost(nx)), dis: maxed, q: n ? '×' + n : ''});
@@ -3931,9 +3984,9 @@ function renderPanel() {
       const chips = '<div class="chips">' + Object.keys(counts).map(k => '<button class="chip" data-a="only:' + k + '"><img src="' + icon(p.race, 'u', k) + '">×' + counts[k] + '</button>').join('') + '</div>';
       head = headHTML(null, us.length + ' units selected', null, hpBar(hp / mx) + chips);
     }
-    const hasWorker = us.some(u => US(u).worker);
+    const hasWorker = us.some(u => US(u).worker), hurtFly = us.some(u => u.fly && u.hp < US(u).hp);
     grid = btn('move', 'Move', {g: '➤'}) + btn('amove', 'Attack', {g: '⚔'}) + btn('patrol', 'Patrol', {g: '⟲'}) + btn('hold', 'Hold', {g: '⛨'}) +
-      btn('ret', 'Return', {g: '⌂'}) + (hasWorker ? btn('build', 'Build', {g: '🏗'}) : '') + abBtn + btn('desel', 'Deselect', {g: '✕'});
+      btn('ret', 'Return', {g: '⌂'}) + (hasWorker ? btn('build', 'Build', {g: '🏗'}) : '') + (hurtFly ? btn('homeRep', 'Repair at Base', {g: '🔧', cls: momOf(0) ? 'hot' : '', cost: momOf(0) ? R.units.mom.name : 'Needs ' + R.units.mom.name}) : '') + abBtn + btn('desel', 'Deselect', {g: '✕'});
   }
   const key = head + '|' + grid;
   if (key !== UIK) { UIK = key; $('pHead').innerHTML = head; $('pGrid').innerHTML = grid; }
@@ -4079,6 +4132,7 @@ function act(a) {
     case 'patrol': setMode('patrol', 'PATROL: tap the far point'); break;
     case 'hold': orderUnits(us, 'hold'); toast('Holding position'); break;
     case 'ret': returnToBase(us); toast('Returning to base'); break;
+    case 'homeRep': sendHomeForRepair(us); break;
     case 'cancelMode': setMode(null); G.place = null; break;
     case 'only': setSel(us.filter(u => u.type === arg).map(u => u.id)); break;
     case 'b': {
